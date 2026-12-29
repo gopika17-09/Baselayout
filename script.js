@@ -48,7 +48,7 @@
 
   const LEVEL_TARGETS = {
     1: 100,
-    2: 160,
+    2: 200,
   };
 
   const LEVEL_TIMERS = {
@@ -146,11 +146,15 @@
 
   // Symmetric adjacency bonus rules (orthogonal neighbors)
   const ADJACENCY_BONUSES = [
+    { a: "factory", b: "powerplant", bonus: 20, label: "Industrial Grid" },
     { a: "house", b: "powerplant", bonus: 15, label: "Powered Home" },
     { a: "farm", b: "storage", bonus: 15, label: "Cold Storage" },
-    { a: "factory", b: "powerplant", bonus: 20, label: "Industrial Grid" },
     { a: "factory", b: "storage", bonus: 15, label: "Supply Chain" },
+    { a: "farm", b: "powerplant", bonus: 14, label: "Hydroponics" },
+    { a: "house", b: "storage", bonus: 12, label: "Supply Access" },
     { a: "house", b: "farm", bonus: 10, label: "Fresh Market" },
+    { a: "storage", b: "storage", bonus: 10, label: "Depot Hub" },
+    { a: "factory", b: "house", bonus: 8, label: "Worker Commute" },
   ];
 
   const NEIGHBORS = [
