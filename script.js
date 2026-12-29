@@ -22,8 +22,14 @@
   const infoDesc = document.getElementById("info-desc");
   const infoStats = document.getElementById("info-stats");
   const startBtn = document.getElementById("start-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+  const restartBtn = document.getElementById("restart-btn");
   const menuBtn = document.getElementById("menu-btn");
   const clearBtn = document.getElementById("clear-btn");
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const resumeBtn = document.getElementById("resume-btn");
+  const pauseRestartBtn = document.getElementById("pause-restart-btn");
+  const pauseMenuBtn = document.getElementById("pause-menu-btn");
   const selectedSectorLabel = document.getElementById("selected-sector-label");
   const hudSector = document.getElementById("hud-sector");
   const hudScore = document.getElementById("hud-score");
@@ -173,7 +179,7 @@
     dpr: 1,
     lastTime: 0,
     elapsed: 0,
-    mode: "menu", // "menu" | "playing"
+    mode: "menu", // "menu" | "playing" | "paused" | "won" | "lost"
     selectedLevel: {
       id: "1",
       code: "01",
@@ -365,6 +371,7 @@
       !state.gameOver
     ) {
       state.victoryShown = true;
+      state.mode = "won";
       victoryTitle.textContent = `Level ${state.selectedLevel.id} Complete!`;
       victoryTarget.textContent = String(target);
       victoryScore.textContent = String(total);
@@ -419,16 +426,37 @@
     );
   }
 
-  function clearGrid() {
+  function restartLevel() {
     state.grid.cells.clear();
     state.floatingPopups = [];
     state.victoryShown = false;
     state.gameOver = false;
+    state.mode = "playing";
+    pauseOverlay.classList.add("is-hidden");
     victoryOverlay.classList.add("is-hidden");
     gameoverOverlay.classList.add("is-hidden");
+    if (pauseBtn) pauseBtn.textContent = "Pause";
     clearPlacementWarning();
+    initMovingBlockers(state.selectedLevel.id);
     resetLevelTimer();
     recalculateScore();
+    updateTutorial();
+  }
+
+  function togglePause() {
+    if (state.mode === "playing") {
+      state.mode = "paused";
+      pauseOverlay.classList.remove("is-hidden");
+      if (pauseBtn) pauseBtn.textContent = "Resume";
+    } else if (state.mode === "paused") {
+      state.mode = "playing";
+      pauseOverlay.classList.add("is-hidden");
+      if (pauseBtn) pauseBtn.textContent = "Pause";
+    }
+  }
+
+  function clearGrid() {
+    restartLevel();
   }
 
   function selectLevel(card) {
@@ -529,8 +557,10 @@
     gameHud.classList.add("is-hidden");
     buildBar.classList.add("is-hidden");
     selectedInfo.classList.add("is-hidden");
+    pauseOverlay.classList.add("is-hidden");
     victoryOverlay.classList.add("is-hidden");
     gameoverOverlay.classList.add("is-hidden");
+    if (pauseBtn) pauseBtn.textContent = "Pause";
     clearPlacementWarning();
     state.hoverCell = null;
     updateTutorial();
@@ -557,13 +587,19 @@
     });
 
     startBtn.addEventListener("click", startGame);
+    pauseBtn.addEventListener("click", togglePause);
+    restartBtn.addEventListener("click", restartLevel);
     menuBtn.addEventListener("click", openMenu);
     clearBtn.addEventListener("click", clearGrid);
+    resumeBtn.addEventListener("click", togglePause);
+    pauseRestartBtn.addEventListener("click", restartLevel);
+    pauseMenuBtn.addEventListener("click", openMenu);
     tutorialClose.addEventListener("click", () => {
       state.tutorialDismissed = true;
       updateTutorial();
     });
     keepBuildingBtn.addEventListener("click", () => {
+      state.mode = "playing";
       victoryOverlay.classList.add("is-hidden");
     });
     nextLevelBtn.addEventListener("click", () => {
@@ -582,11 +618,17 @@
     gameoverMenuBtn.addEventListener("click", openMenu);
 
     window.addEventListener("keydown", (e) => {
-      if (state.mode !== "playing") return;
+      if (state.mode === "menu") return;
       if (e.key === "Escape") {
         openMenu();
         return;
       }
+      if (e.code === "Space" && (state.mode === "playing" || state.mode === "paused")) {
+        e.preventDefault();
+        togglePause();
+        return;
+      }
+      if (state.mode !== "playing") return;
       const match = Object.values(BUILDINGS).find((b) => b.key === e.key);
       if (match) {
         selectBuilding(match.id);
@@ -1130,6 +1172,7 @@
       timerChip.classList.toggle("is-low", secs <= 15);
       if (state.timeLeft <= 0) {
         state.gameOver = true;
+        state.mode = "lost";
         gameoverScore.textContent = String(state.score);
         gameoverTarget.textContent = String(LEVEL_TARGETS[state.selectedLevel.id] || 0);
         gameoverOverlay.classList.remove("is-hidden");
