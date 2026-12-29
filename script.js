@@ -66,6 +66,14 @@
     ],
   };
 
+  // Moving blockers that patrol smoothly across selected grid cells
+  const LEVEL_MOVING_BLOCKERS = {
+    2: [
+      { startCol: 1, startRow: 2, endCol: 7, endRow: 2, speed: 1.6 },
+      { startCol: 3, startRow: 6, endCol: 3, endRow: 1, speed: 1.2 },
+    ],
+  };
+
   const SECTOR_GRIDS = {
     1: { cols: 12, rows: 8 },
     2: { cols: 9, rows: 8 }, // Smaller usable area + ridge obstacles
@@ -174,6 +182,7 @@
       originY: 0,
       cells: new Map(), // key "col,row" -> buildingId
       obstacles: new Set(), // key "col,row" blocked terrain
+      movingBlockers: [], // { startCol, startRow, endCol, endRow, speed, progress, dir, col, row }
     },
     hoverCell: null,
     warning: null, // { col, row, timer }
@@ -386,6 +395,23 @@
     }
   }
 
+  function initMovingBlockers(levelId) {
+    const defs = LEVEL_MOVING_BLOCKERS[levelId] || [];
+    state.grid.movingBlockers = defs.map((d) => ({
+      ...d,
+      progress: 0,
+      dir: 1,
+      col: d.startCol,
+      row: d.startRow,
+    }));
+  }
+
+  function isCellBlockedByMover(col, row) {
+    return state.grid.movingBlockers.some(
+      (m) => Math.round(m.col) === col && Math.round(m.row) === row
+    );
+  }
+
   function clearGrid() {
     state.grid.cells.clear();
     state.floatingPopups = [];
@@ -424,6 +450,7 @@
     state.grid.rows = spec.rows;
     state.grid.cells.clear();
     state.grid.obstacles = new Set(LEVEL_OBSTACLES[id] || []);
+    initMovingBlockers(id);
     state.floatingPopups = [];
     resetLevelTimer();
     recalculateScore();
@@ -581,7 +608,11 @@
           clearPlacementWarning();
         }
       } else if (e.button === 0) {
-        if (state.grid.cells.has(key) || state.grid.obstacles.has(key)) {
+        if (
+          state.grid.cells.has(key) ||
+          state.grid.obstacles.has(key) ||
+          isCellBlockedByMover(cell.col, cell.row)
+        ) {
           triggerPlacementWarning(cell.col, cell.row);
         } else {
           state.grid.cells.set(key, state.selectedBuilding);
@@ -836,6 +867,9 @@
       drawObstacleCell(col, row);
     });
 
+    // Moving blockers
+    drawMovingBlockers();
+
     // Placed buildings
     cells.forEach((buildingId, key) => {
       const [col, row] = key.split(",").map(Number);
@@ -848,7 +882,11 @@
     // Hover preview / invalid cell indicator
     if (state.hoverCell && !state.gameOver) {
       const hoverKey = `${state.hoverCell.col},${state.hoverCell.row}`;
-      if (cells.has(hoverKey) || state.grid.obstacles.has(hoverKey)) {
+      if (
+        cells.has(hoverKey) ||
+        state.grid.obstacles.has(hoverKey) ||
+        isCellBlockedByMover(state.hoverCell.col, state.hoverCell.row)
+      ) {
         drawInvalidCell(state.hoverCell.col, state.hoverCell.row, 0.75);
       } else {
         drawBuilding(
@@ -999,8 +1037,76 @@
     ctx.restore();
   }
 
+  function drawMovingBlockers() {
+    const cs = state.grid.cellSize;
+    const pad = Math.max(4, Math.floor(cs * 0.1));
+    const pulse = 0.65 + 0.35 * Math.sin(state.elapsed * 6);
+
+    ctx.save();
+    state.grid.movingBlockers.forEach((m) => {
+      // Faint patrol track
+      const sx = state.grid.originX + m.startCol * cs + cs / 2;
+      const sy = state.grid.originY + m.startRow * cs + cs / 2;
+      const ex = state.grid.originX + m.endCol * cs + cs / 2;
+      const ey = state.grid.originY + m.endRow * cs + cs / 2;
+
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Blocker body (smooth floating position)
+      const x = state.grid.originX + m.col * cs + pad;
+      const y = state.grid.originY + m.row * cs + pad;
+      const size = cs - pad * 2;
+      const cx = x + size / 2;
+      const cy = y + size / 2;
+
+      ctx.fillStyle = "rgba(225, 29, 72, 0.32)";
+      ctx.strokeStyle = `rgba(251, 113, 133, ${pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, size, size, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner hazard diamond
+      const r = size * 0.24;
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function update(dt) {
     state.elapsed += dt;
+
+    // Continuously animate moving blockers
+    if (state.mode === "playing" && state.grid.movingBlockers.length > 0) {
+      state.grid.movingBlockers.forEach((m) => {
+        const dist = Math.hypot(m.endCol - m.startCol, m.endRow - m.startRow) || 1;
+        m.progress += (m.speed / dist) * dt * m.dir;
+        if (m.progress >= 1) {
+          m.progress = 1;
+          m.dir = -1;
+        } else if (m.progress <= 0) {
+          m.progress = 0;
+          m.dir = 1;
+        }
+        m.col = m.startCol + (m.endCol - m.startCol) * m.progress;
+        m.row = m.startRow + (m.endRow - m.startRow) * m.progress;
+      });
+    }
     if (
       state.mode === "playing" &&
       state.timeLeft !== null &&
