@@ -131,6 +131,35 @@
       Cell occupied — place buildings only in empty cells
     </div>
 
+    <!-- Level 1 Beginner Training Guide -->
+    <aside id="tutorial-panel" class="tutorial-panel is-hidden" aria-label="Beginner Training Guide">
+      <div class="tutorial-header">
+        <div>
+          <span class="tutorial-title">Training Guide</span>
+          <span class="tutorial-badge">No Time Limit</span>
+        </div>
+        <button type="button" id="tutorial-close" class="tutorial-close" aria-label="Hide guide">×</button>
+      </div>
+      <p class="tutorial-intro">Click empty grid tiles to place buildings. Compatible neighbors earn bonus points.</p>
+      <ul class="tutorial-steps">
+        <li id="step-power">
+          <span class="step-check">○</span>
+          <span>Place a <strong>Power Plant</strong> (Key 1)</span>
+        </li>
+        <li id="step-house-bonus">
+          <span class="step-check">○</span>
+          <span>Place a <strong>House</strong> next to it (+15)</span>
+        </li>
+        <li id="step-farm-storage">
+          <span class="step-check">○</span>
+          <span>Pair a <strong>Farm</strong> next to <strong>Storage</strong> (+15)</span>
+        </li>
+      </ul>
+      <div id="tutorial-done" class="tutorial-done is-hidden">
+        Training complete! Keep building or try Level 2 from Menu.
+      </div>
+    </aside>
+
     <!-- Selected Building Info Card -->
     <aside id="selected-building-info" class="selected-info is-hidden" aria-live="polite">
       <div class="selected-info-header">

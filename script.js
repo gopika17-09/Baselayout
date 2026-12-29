@@ -9,6 +9,12 @@
   const buildBar = document.getElementById("build-bar");
   const selectedInfo = document.getElementById("selected-building-info");
   const placementWarning = document.getElementById("placement-warning");
+  const tutorialPanel = document.getElementById("tutorial-panel");
+  const tutorialClose = document.getElementById("tutorial-close");
+  const stepPower = document.getElementById("step-power");
+  const stepHouseBonus = document.getElementById("step-house-bonus");
+  const stepFarmStorage = document.getElementById("step-farm-storage");
+  const tutorialDone = document.getElementById("tutorial-done");
   const infoSwatch = document.getElementById("info-swatch");
   const infoName = document.getElementById("info-name");
   const infoRole = document.getElementById("info-role");
@@ -136,6 +142,7 @@
     hoverCell: null,
     warning: null, // { col, row, timer }
     score: 0,
+    tutorialDismissed: false,
     floatingPopups: [], // { x, y, text, color, life, maxLife }
     pointer: {
       x: 0,
@@ -192,6 +199,48 @@
     );
   }
 
+  function hasPair(typeA, typeB) {
+    for (const [key, val] of state.grid.cells.entries()) {
+      if (val !== typeA && val !== typeB) continue;
+      const target = val === typeA ? typeB : typeA;
+      const [col, row] = key.split(",").map(Number);
+      for (const [dc, dr] of NEIGHBORS) {
+        if (state.grid.cells.get(`${col + dc},${row + dr}`) === target) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function updateTutorial() {
+    if (!tutorialPanel) return;
+    const show =
+      state.mode === "playing" &&
+      state.selectedLevel.id === "1" &&
+      !state.tutorialDismissed;
+    tutorialPanel.classList.toggle("is-hidden", !show);
+    if (!show) return;
+
+    const donePower = Array.from(state.grid.cells.values()).includes("powerplant");
+    const doneHouseBonus = hasPair("house", "powerplant");
+    const doneFarmStorage = hasPair("farm", "storage");
+
+    const setStep = (el, done) => {
+      el.classList.toggle("is-done", done);
+      el.querySelector(".step-check").textContent = done ? "✓" : "○";
+    };
+
+    setStep(stepPower, donePower);
+    setStep(stepHouseBonus, doneHouseBonus);
+    setStep(stepFarmStorage, doneFarmStorage);
+
+    tutorialDone.classList.toggle(
+      "is-hidden",
+      !(donePower && doneHouseBonus && doneFarmStorage)
+    );
+  }
+
   function recalculateScore(animate = false) {
     const basePerBuilding = 10;
     const baseScore = state.grid.cells.size * basePerBuilding;
@@ -224,6 +273,8 @@
       scoreChip.classList.add("is-updated");
       window.setTimeout(() => scoreChip.classList.remove("is-updated"), 220);
     }
+
+    updateTutorial();
   }
 
   function spawnPopup(col, row, text, color = "#fbbf24") {
@@ -258,6 +309,7 @@
     const diff = card.dataset.diff;
 
     state.selectedLevel = { id, code, name, diff };
+    state.tutorialDismissed = false;
     selectedSectorLabel.textContent = `${code} · ${name}`;
     hudSector.textContent = `G0616 · ${code} ${name}`;
 
@@ -308,6 +360,7 @@
     buildBar.classList.remove("is-hidden");
     selectedInfo.classList.remove("is-hidden");
     selectBuilding(state.selectedBuilding);
+    updateTutorial();
     computeGridLayout();
   }
 
@@ -329,6 +382,7 @@
     selectedInfo.classList.add("is-hidden");
     clearPlacementWarning();
     state.hoverCell = null;
+    updateTutorial();
   }
 
   function getCellAt(x, y) {
@@ -354,6 +408,10 @@
     startBtn.addEventListener("click", startGame);
     menuBtn.addEventListener("click", openMenu);
     clearBtn.addEventListener("click", clearGrid);
+    tutorialClose.addEventListener("click", () => {
+      state.tutorialDismissed = true;
+      updateTutorial();
+    });
 
     window.addEventListener("keydown", (e) => {
       if (state.mode !== "playing") return;
