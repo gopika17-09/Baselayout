@@ -11,6 +11,7 @@
   const placementWarning = document.getElementById("placement-warning");
   const tutorialPanel = document.getElementById("tutorial-panel");
   const tutorialClose = document.getElementById("tutorial-close");
+  const tutorialMessage = document.getElementById("tutorial-message");
   const stepPower = document.getElementById("step-power");
   const stepHouseBonus = document.getElementById("step-house-bonus");
   const stepFarmStorage = document.getElementById("step-farm-storage");
@@ -234,6 +235,22 @@
     setStep(stepPower, donePower);
     setStep(stepHouseBonus, doneHouseBonus);
     setStep(stepFarmStorage, doneFarmStorage);
+
+    if (tutorialMessage) {
+      if (!donePower) {
+        tutorialMessage.innerHTML =
+          "<strong>Step 1 — Select &amp; Place:</strong> Click <strong>Power Plant</strong> below (or press <strong>1</strong>), then left-click an empty grid cell.";
+      } else if (!doneHouseBonus) {
+        tutorialMessage.innerHTML =
+          "<strong>Step 2 — Adjacency Bonus:</strong> Select <strong>House</strong> (<strong>2</strong>) and place it right next to the Power Plant for <strong>+15 bonus points</strong>.";
+      } else if (!doneFarmStorage) {
+        tutorialMessage.innerHTML =
+          "<strong>Step 3 — Combo Pair:</strong> Place a <strong>Farm</strong> (<strong>4</strong>) next to a <strong>Storage</strong> (<strong>5</strong>) building to earn another <strong>+15 bonus</strong>.";
+      } else {
+        tutorialMessage.innerHTML =
+          "<strong>Great job!</strong> You know how to select, place, and connect buildings for maximum adjacency bonuses.";
+      }
+    }
 
     tutorialDone.classList.toggle(
       "is-hidden",
