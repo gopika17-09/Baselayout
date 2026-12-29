@@ -9,7 +9,114 @@
 <body>
   <div id="game-container">
     <canvas id="gameCanvas"></canvas>
+
+    <!-- Main Strategy Menu Overlay -->
+    <main id="menu-overlay" class="overlay" aria-label="Main Menu">
+      <div class="menu-shell">
+        <header class="title-block">
+          <span class="eyebrow">SECTOR COMMAND · G0616</span>
+          <h1 class="game-title">BaseLayout</h1>
+          <p class="game-subtitle">Plan your grid. Fortify your perimeter. Hold the line.</p>
+        </header>
+
+        <div class="menu-grid">
+          <!-- Level Selection Panel -->
+          <section class="panel" aria-labelledby="levels-heading">
+            <div class="panel-header">
+              <h2 id="levels-heading">Select Sector</h2>
+              <span class="panel-meta" id="selected-sector-label">01 · Outpost Alpha</span>
+            </div>
+
+            <div class="level-list" role="radiogroup" aria-label="Level selection">
+              <button type="button" class="level-card is-selected" data-level="1" data-name="Outpost Alpha" data-diff="Easy" aria-checked="true">
+                <div class="level-top">
+                  <span class="level-code">01</span>
+                  <span class="badge badge-easy">Easy</span>
+                </div>
+                <div class="level-name">Outpost Alpha</div>
+                <div class="level-desc">Open basin · 12×8 grid</div>
+              </button>
+
+              <button type="button" class="level-card" data-level="2" data-name="Ridge Line" data-diff="Normal" aria-checked="false">
+                <div class="level-top">
+                  <span class="level-code">02</span>
+                  <span class="badge badge-normal">Normal</span>
+                </div>
+                <div class="level-name">Ridge Line</div>
+                <div class="level-desc">Two chokepoints · 14×9 grid</div>
+              </button>
+
+              <button type="button" class="level-card" data-level="3" data-name="Iron Harbor" data-diff="Hard" aria-checked="false">
+                <div class="level-top">
+                  <span class="level-code">03</span>
+                  <span class="badge badge-hard">Hard</span>
+                </div>
+                <div class="level-name">Iron Harbor</div>
+                <div class="level-desc">Dual entry · 16×10 grid</div>
+              </button>
+
+              <button type="button" class="level-card" data-level="4" data-name="Core Citadel" data-diff="Expert" aria-checked="false">
+                <div class="level-top">
+                  <span class="level-code">04</span>
+                  <span class="badge badge-expert">Expert</span>
+                </div>
+                <div class="level-name">Core Citadel</div>
+                <div class="level-desc">Full encirclement · 18×12 grid</div>
+              </button>
+            </div>
+          </section>
+
+          <!-- Instructions Panel -->
+          <aside class="panel" aria-labelledby="instructions-heading">
+            <div class="panel-header">
+              <h2 id="instructions-heading">Instructions</h2>
+              <span class="panel-meta">Briefing</span>
+            </div>
+
+            <ul class="instructions-list">
+              <li>
+                <span class="key-pill">LMB</span>
+                <span>Select tiles and place base structures</span>
+              </li>
+              <li>
+                <span class="key-pill">RMB</span>
+                <span>Cancel placement or clear active selection</span>
+              </li>
+              <li>
+                <span class="key-pill">R</span>
+                <span>Rotate selected module before placing</span>
+              </li>
+              <li>
+                <span class="key-pill">Space</span>
+                <span>Pause or resume tactical simulation</span>
+              </li>
+              <li>
+                <span class="key-pill">Esc</span>
+                <span>Return to this command menu</span>
+              </li>
+            </ul>
+          </aside>
+        </div>
+
+        <footer class="cta-row">
+          <button type="button" id="start-btn" class="btn-primary">
+            <span class="btn-icon" aria-hidden="true">▶</span>
+            <span>Start Operation</span>
+          </button>
+        </footer>
+      </div>
+    </main>
+
+    <!-- In-Game Minimal HUD -->
+    <div id="game-hud" class="game-hud is-hidden" aria-live="polite">
+      <div class="hud-chip">
+        <span class="hud-dot"></span>
+        <span id="hud-sector">G0616 · 01 Outpost Alpha</span>
+      </div>
+      <button type="button" id="menu-btn" class="btn-secondary">Menu</button>
+    </div>
   </div>
+
   <script src="script.js"></script>
 </body>
 </html>
