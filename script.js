@@ -28,23 +28,47 @@
   const hudSector = document.getElementById("hud-sector");
   const hudScore = document.getElementById("hud-score");
   const hudTarget = document.getElementById("hud-target");
+  const hudTimer = document.getElementById("hud-timer");
+  const timerChip = document.getElementById("timer-chip");
   const hudScoreBreakdown = document.getElementById("hud-score-breakdown");
   const scoreChip = document.getElementById("score-chip");
   const victoryOverlay = document.getElementById("victory-overlay");
+  const victoryTitle = document.getElementById("victory-title");
   const victoryTarget = document.getElementById("victory-target");
   const victoryScore = document.getElementById("victory-score");
   const nextLevelBtn = document.getElementById("next-level-btn");
   const keepBuildingBtn = document.getElementById("keep-building-btn");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const gameoverScore = document.getElementById("gameover-score");
+  const gameoverTarget = document.getElementById("gameover-target");
+  const retryLevelBtn = document.getElementById("retry-level-btn");
+  const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
   const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
 
   const LEVEL_TARGETS = {
     1: 100,
+    2: 160,
+  };
+
+  const LEVEL_TIMERS = {
+    2: 60, // seconds
+  };
+
+  // Blocked terrain cells to shrink the usable building area on harder levels
+  const LEVEL_OBSTACLES = {
+    2: [
+      "0,0", "1,0", "2,0", "0,1",
+      "7,0", "8,0", "7,1",
+      "5,4", "6,4", "5,5", "6,5",
+      "0,6", "0,7", "1,7",
+      "8,6", "8,7", "7,7",
+    ],
   };
 
   const SECTOR_GRIDS = {
     1: { cols: 12, rows: 8 },
-    2: { cols: 14, rows: 9 },
+    2: { cols: 9, rows: 8 }, // Smaller usable area + ridge obstacles
     3: { cols: 16, rows: 10 },
     4: { cols: 18, rows: 12 },
   };
@@ -149,12 +173,15 @@
       originX: 0,
       originY: 0,
       cells: new Map(), // key "col,row" -> buildingId
+      obstacles: new Set(), // key "col,row" blocked terrain
     },
     hoverCell: null,
     warning: null, // { col, row, timer }
     score: 0,
+    timeLeft: null, // seconds or null if untimed
     tutorialDismissed: false,
     victoryShown: false,
+    gameOver: false,
     floatingPopups: [], // { x, y, text, color, life, maxLife }
     pointer: {
       x: 0,
@@ -318,11 +345,17 @@
       state.mode === "playing" &&
       target &&
       total >= target &&
-      !state.victoryShown
+      !state.victoryShown &&
+      !state.gameOver
     ) {
       state.victoryShown = true;
+      victoryTitle.textContent = `Level ${state.selectedLevel.id} Complete!`;
       victoryTarget.textContent = String(target);
       victoryScore.textContent = String(total);
+      const nextId = String(Number(state.selectedLevel.id) + 1);
+      const hasNext = levelCards.some((c) => c.dataset.level === nextId);
+      nextLevelBtn.style.display = hasNext ? "" : "none";
+      nextLevelBtn.textContent = `Proceed to Level ${nextId}`;
       victoryOverlay.classList.remove("is-hidden");
     }
   }
@@ -339,12 +372,29 @@
     });
   }
 
+  function resetLevelTimer() {
+    const duration = LEVEL_TIMERS[state.selectedLevel.id];
+    if (duration) {
+      state.timeLeft = duration;
+      timerChip.classList.remove("is-hidden");
+      timerChip.classList.remove("is-low");
+      hudTimer.textContent = `${duration}s`;
+    } else {
+      state.timeLeft = null;
+      timerChip.classList.add("is-hidden");
+      timerChip.classList.remove("is-low");
+    }
+  }
+
   function clearGrid() {
     state.grid.cells.clear();
     state.floatingPopups = [];
     state.victoryShown = false;
+    state.gameOver = false;
     victoryOverlay.classList.add("is-hidden");
+    gameoverOverlay.classList.add("is-hidden");
     clearPlacementWarning();
+    resetLevelTimer();
     recalculateScore();
   }
 
@@ -363,7 +413,9 @@
     state.selectedLevel = { id, code, name, diff };
     state.tutorialDismissed = false;
     state.victoryShown = false;
+    state.gameOver = false;
     victoryOverlay.classList.add("is-hidden");
+    gameoverOverlay.classList.add("is-hidden");
     selectedSectorLabel.textContent = `${code} · ${name}`;
     hudSector.textContent = `G0616 · ${code} ${name}`;
 
@@ -371,7 +423,9 @@
     state.grid.cols = spec.cols;
     state.grid.rows = spec.rows;
     state.grid.cells.clear();
+    state.grid.obstacles = new Set(LEVEL_OBSTACLES[id] || []);
     state.floatingPopups = [];
+    resetLevelTimer();
     recalculateScore();
     computeGridLayout();
   }
@@ -409,11 +463,14 @@
 
   function startGame() {
     state.mode = "playing";
+    state.gameOver = false;
     menuOverlay.classList.add("is-hidden");
     gameHud.classList.remove("is-hidden");
     buildBar.classList.remove("is-hidden");
     selectedInfo.classList.remove("is-hidden");
+    gameoverOverlay.classList.add("is-hidden");
     selectBuilding(state.selectedBuilding);
+    resetLevelTimer();
     updateTutorial();
     computeGridLayout();
   }
@@ -435,6 +492,7 @@
     buildBar.classList.add("is-hidden");
     selectedInfo.classList.add("is-hidden");
     victoryOverlay.classList.add("is-hidden");
+    gameoverOverlay.classList.add("is-hidden");
     clearPlacementWarning();
     state.hoverCell = null;
     updateTutorial();
@@ -471,13 +529,19 @@
       victoryOverlay.classList.add("is-hidden");
     });
     nextLevelBtn.addEventListener("click", () => {
-      const level2Card = levelCards.find((c) => c.dataset.level === "2");
-      if (level2Card) {
-        selectLevel(level2Card);
+      const nextId = String(Number(state.selectedLevel.id) + 1);
+      const nextCard = levelCards.find((c) => c.dataset.level === nextId);
+      if (nextCard) {
+        selectLevel(nextCard);
       }
       victoryOverlay.classList.add("is-hidden");
       startGame();
     });
+    retryLevelBtn.addEventListener("click", () => {
+      clearGrid();
+      startGame();
+    });
+    gameoverMenuBtn.addEventListener("click", openMenu);
 
     window.addEventListener("keydown", (e) => {
       if (state.mode !== "playing") return;
@@ -504,7 +568,7 @@
     });
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (state.mode !== "playing") return;
+      if (state.mode !== "playing" || state.gameOver) return;
       const cell = getCellAt(e.clientX, e.clientY);
       if (!cell) return;
       const key = `${cell.col},${cell.row}`;
@@ -517,7 +581,7 @@
           clearPlacementWarning();
         }
       } else if (e.button === 0) {
-        if (state.grid.cells.has(key)) {
+        if (state.grid.cells.has(key) || state.grid.obstacles.has(key)) {
           triggerPlacementWarning(cell.col, cell.row);
         } else {
           state.grid.cells.set(key, state.selectedBuilding);
@@ -766,6 +830,12 @@
     ctx.stroke();
     ctx.restore();
 
+    // Blocked terrain / ridge obstacles
+    state.grid.obstacles.forEach((key) => {
+      const [col, row] = key.split(",").map(Number);
+      drawObstacleCell(col, row);
+    });
+
     // Placed buildings
     cells.forEach((buildingId, key) => {
       const [col, row] = key.split(",").map(Number);
@@ -776,9 +846,9 @@
     drawAdjacencyLinks();
 
     // Hover preview / invalid cell indicator
-    if (state.hoverCell) {
+    if (state.hoverCell && !state.gameOver) {
       const hoverKey = `${state.hoverCell.col},${state.hoverCell.row}`;
-      if (cells.has(hoverKey)) {
+      if (cells.has(hoverKey) || state.grid.obstacles.has(hoverKey)) {
         drawInvalidCell(state.hoverCell.col, state.hoverCell.row, 0.75);
       } else {
         drawBuilding(
@@ -899,8 +969,55 @@
     ctx.restore();
   }
 
+  function drawObstacleCell(col, row) {
+    const cs = state.grid.cellSize;
+    const pad = Math.max(2, Math.floor(cs * 0.06));
+    const x = state.grid.originX + col * cs + pad;
+    const y = state.grid.originY + row * cs + pad;
+    const size = cs - pad * 2;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(51, 65, 85, 0.65)";
+    ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Diagonal ridge hatch lines
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 6, y + size - 6);
+    ctx.lineTo(x + size - 6, y + 6);
+    ctx.moveTo(x + 6, y + size * 0.5);
+    ctx.lineTo(x + size * 0.5, y + 6);
+    ctx.moveTo(x + size * 0.5, y + size - 6);
+    ctx.lineTo(x + size - 6, y + size * 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function update(dt) {
     state.elapsed += dt;
+    if (
+      state.mode === "playing" &&
+      state.timeLeft !== null &&
+      !state.victoryShown &&
+      !state.gameOver
+    ) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      const secs = Math.ceil(state.timeLeft);
+      hudTimer.textContent = `${secs}s`;
+      timerChip.classList.toggle("is-low", secs <= 15);
+      if (state.timeLeft <= 0) {
+        state.gameOver = true;
+        gameoverScore.textContent = String(state.score);
+        gameoverTarget.textContent = String(LEVEL_TARGETS[state.selectedLevel.id] || 0);
+        gameoverOverlay.classList.remove("is-hidden");
+      }
+    }
     if (state.warning) {
       state.warning.timer -= dt;
       if (state.warning.timer <= 0) {

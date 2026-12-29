@@ -120,6 +120,10 @@
           <span id="hud-target" class="hud-target">/ 100</span>
           <span id="hud-score-breakdown" class="score-breakdown">(0 base · +0 bonus)</span>
         </div>
+        <div id="timer-chip" class="hud-chip hud-timer is-hidden">
+          <span>Time:</span>
+          <strong id="hud-timer">60s</strong>
+        </div>
       </div>
       <div class="hud-actions">
         <button type="button" id="clear-btn" class="btn-secondary">Clear Grid</button>
@@ -188,6 +192,21 @@
         <div class="victory-actions">
           <button type="button" id="next-level-btn" class="btn-primary">Proceed to Level 2</button>
           <button type="button" id="keep-building-btn" class="btn-secondary">Keep Building</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Time's Up / Defeat Modal -->
+    <div id="gameover-overlay" class="overlay victory-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="victory-card gameover-card">
+        <span class="victory-badge gameover-badge">Time Expired</span>
+        <h2 id="gameover-title" class="victory-title">Sector Failed</h2>
+        <p class="victory-text">
+          You scored <strong id="gameover-score">0</strong> out of <strong id="gameover-target">160</strong> before time ran out.
+        </p>
+        <div class="victory-actions">
+          <button type="button" id="retry-level-btn" class="btn-primary">Retry Level</button>
+          <button type="button" id="gameover-menu-btn" class="btn-secondary">Main Menu</button>
         </div>
       </div>
     </div>
