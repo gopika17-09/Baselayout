@@ -30,6 +30,9 @@
   const hudTarget = document.getElementById("hud-target");
   const hudTimer = document.getElementById("hud-timer");
   const timerChip = document.getElementById("timer-chip");
+  const hudSelectedSwatch = document.getElementById("hud-selected-swatch");
+  const hudSelectedName = document.getElementById("hud-selected-name");
+  const hudAvailableCount = document.getElementById("hud-available-count");
   const hudScoreBreakdown = document.getElementById("hud-score-breakdown");
   const scoreChip = document.getElementById("score-chip");
   const victoryOverlay = document.getElementById("victory-overlay");
@@ -490,6 +493,10 @@
     infoDesc.textContent = b.desc;
     infoStats.textContent = b.stats;
     selectedInfo.style.borderColor = b.color;
+
+    if (hudSelectedSwatch) hudSelectedSwatch.style.background = b.color;
+    if (hudSelectedName) hudSelectedName.textContent = b.name;
+    if (hudAvailableCount) hudAvailableCount.textContent = String(Object.keys(BUILDINGS).length);
   }
 
   function startGame() {

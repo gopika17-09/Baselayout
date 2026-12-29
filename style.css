@@ -337,7 +337,23 @@ body {
 .hud-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.hud-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.hud-selected strong {
+  color: #f8fafc;
+}
+
+.hud-available strong {
+  color: var(--accent);
 }
 
 .hud-score {

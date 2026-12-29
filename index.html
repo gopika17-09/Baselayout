@@ -107,7 +107,7 @@
       </div>
     </main>
 
-    <!-- In-Game Minimal HUD -->
+    <!-- In-Game Complete HUD -->
     <div id="game-hud" class="game-hud is-hidden" aria-live="polite">
       <div class="hud-left">
         <div class="hud-chip">
@@ -123,6 +123,16 @@
         <div id="timer-chip" class="hud-chip hud-timer is-hidden">
           <span>Time:</span>
           <strong id="hud-timer">60s</strong>
+        </div>
+        <div id="selected-chip" class="hud-chip hud-selected">
+          <span id="hud-selected-swatch" class="hud-swatch" style="background:#f59e0b;"></span>
+          <span>Selected:</span>
+          <strong id="hud-selected-name">Power Plant</strong>
+        </div>
+        <div id="available-chip" class="hud-chip hud-available">
+          <span>Buildings:</span>
+          <strong id="hud-available-count">5</strong>
+          <span class="score-breakdown">types</span>
         </div>
       </div>
       <div class="hud-actions">
