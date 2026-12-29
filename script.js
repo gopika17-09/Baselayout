@@ -8,6 +8,7 @@
   const gameHud = document.getElementById("game-hud");
   const buildBar = document.getElementById("build-bar");
   const selectedInfo = document.getElementById("selected-building-info");
+  const placementWarning = document.getElementById("placement-warning");
   const infoSwatch = document.getElementById("info-swatch");
   const infoName = document.getElementById("info-name");
   const infoRole = document.getElementById("info-role");
@@ -114,6 +115,7 @@
       cells: new Map(), // key "col,row" -> buildingId
     },
     hoverCell: null,
+    warning: null, // { col, row, timer }
     pointer: {
       x: 0,
       y: 0,
@@ -225,12 +227,23 @@
     computeGridLayout();
   }
 
+  function triggerPlacementWarning(col, row) {
+    state.warning = { col, row, timer: 1.3 };
+    placementWarning.classList.remove("is-hidden");
+  }
+
+  function clearPlacementWarning() {
+    state.warning = null;
+    placementWarning.classList.add("is-hidden");
+  }
+
   function openMenu() {
     state.mode = "menu";
     menuOverlay.classList.remove("is-hidden");
     gameHud.classList.add("is-hidden");
     buildBar.classList.add("is-hidden");
     selectedInfo.classList.add("is-hidden");
+    clearPlacementWarning();
     state.hoverCell = null;
   }
 
@@ -290,8 +303,16 @@
 
       if (e.button === 2) {
         state.grid.cells.delete(key);
+        if (state.warning && state.warning.col === cell.col && state.warning.row === cell.row) {
+          clearPlacementWarning();
+        }
       } else if (e.button === 0) {
-        state.grid.cells.set(key, state.selectedBuilding);
+        if (state.grid.cells.has(key)) {
+          triggerPlacementWarning(cell.col, cell.row);
+        } else {
+          state.grid.cells.set(key, state.selectedBuilding);
+          clearPlacementWarning();
+        }
       }
     });
 
@@ -519,19 +540,64 @@
       drawBuilding(col, row, buildingId, false);
     });
 
-    // Hover preview
+    // Hover preview / invalid cell indicator
     if (state.hoverCell) {
-      drawBuilding(
-        state.hoverCell.col,
-        state.hoverCell.row,
-        state.selectedBuilding,
-        true
-      );
+      const hoverKey = `${state.hoverCell.col},${state.hoverCell.row}`;
+      if (cells.has(hoverKey)) {
+        drawInvalidCell(state.hoverCell.col, state.hoverCell.row, 0.75);
+      } else {
+        drawBuilding(
+          state.hoverCell.col,
+          state.hoverCell.row,
+          state.selectedBuilding,
+          true
+        );
+      }
     }
+
+    // Active collision warning flash
+    if (state.warning) {
+      const pulse = 0.55 + 0.45 * Math.sin(state.elapsed * 18);
+      drawInvalidCell(state.warning.col, state.warning.row, pulse);
+    }
+  }
+
+  function drawInvalidCell(col, row, alpha) {
+    const cs = state.grid.cellSize;
+    const pad = Math.max(2, Math.floor(cs * 0.06));
+    const x = state.grid.originX + col * cs + pad;
+    const y = state.grid.originY + row * cs + pad;
+    const size = cs - pad * 2;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Red X marker
+    const m = size * 0.28;
+    ctx.beginPath();
+    ctx.moveTo(x + m, y + m);
+    ctx.lineTo(x + size - m, y + size - m);
+    ctx.moveTo(x + size - m, y + m);
+    ctx.lineTo(x + m, y + size - m);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function update(dt) {
     state.elapsed += dt;
+    if (state.warning) {
+      state.warning.timer -= dt;
+      if (state.warning.timer <= 0) {
+        clearPlacementWarning();
+      }
+    }
   }
 
   function render() {

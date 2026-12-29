@@ -344,6 +344,31 @@ body {
   background: rgba(30, 41, 59, 0.9);
 }
 
+/* Placement Warning Toast */
+.placement-warning {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.9);
+  border: 1px solid #ef4444;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
+  pointer-events: none;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+  z-index: 10;
+}
+
+.placement-warning.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
 /* Selected Building Info Card */
 .selected-info {
   position: absolute;
