@@ -113,8 +113,50 @@
         <span class="hud-dot"></span>
         <span id="hud-sector">G0616 · 01 Outpost Alpha</span>
       </div>
-      <button type="button" id="menu-btn" class="btn-secondary">Menu</button>
+      <div class="hud-actions">
+        <button type="button" id="clear-btn" class="btn-secondary">Clear Grid</button>
+        <button type="button" id="menu-btn" class="btn-secondary">Menu</button>
+      </div>
     </div>
+
+    <!-- Building Palette -->
+    <nav id="build-bar" class="build-bar is-hidden" aria-label="Buildings">
+      <button type="button" class="build-btn is-selected" data-building="powerplant">
+        <span class="build-swatch" style="background:#f59e0b; box-shadow:0 0 10px rgba(245,158,11,0.5);"></span>
+        <span class="build-info">
+          <span class="build-name">Power Plant</span>
+          <span class="build-key">Key 1</span>
+        </span>
+      </button>
+      <button type="button" class="build-btn" data-building="house">
+        <span class="build-swatch" style="background:#38bdf8; box-shadow:0 0 10px rgba(56,189,248,0.5);"></span>
+        <span class="build-info">
+          <span class="build-name">House</span>
+          <span class="build-key">Key 2</span>
+        </span>
+      </button>
+      <button type="button" class="build-btn" data-building="factory">
+        <span class="build-swatch" style="background:#f97316; box-shadow:0 0 10px rgba(249,115,22,0.5);"></span>
+        <span class="build-info">
+          <span class="build-name">Factory</span>
+          <span class="build-key">Key 3</span>
+        </span>
+      </button>
+      <button type="button" class="build-btn" data-building="farm">
+        <span class="build-swatch" style="background:#22c55e; box-shadow:0 0 10px rgba(34,197,94,0.5);"></span>
+        <span class="build-info">
+          <span class="build-name">Farm</span>
+          <span class="build-key">Key 4</span>
+        </span>
+      </button>
+      <button type="button" class="build-btn" data-building="storage">
+        <span class="build-swatch" style="background:#a855f7; box-shadow:0 0 10px rgba(168,85,247,0.5);"></span>
+        <span class="build-info">
+          <span class="build-name">Storage</span>
+          <span class="build-key">Key 5</span>
+        </span>
+      </button>
+    </nav>
   </div>
 
   <script src="script.js"></script>

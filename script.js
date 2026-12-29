@@ -6,11 +6,69 @@
 
   const menuOverlay = document.getElementById("menu-overlay");
   const gameHud = document.getElementById("game-hud");
+  const buildBar = document.getElementById("build-bar");
   const startBtn = document.getElementById("start-btn");
   const menuBtn = document.getElementById("menu-btn");
+  const clearBtn = document.getElementById("clear-btn");
   const selectedSectorLabel = document.getElementById("selected-sector-label");
   const hudSector = document.getElementById("hud-sector");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
+  const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
+
+  const SECTOR_GRIDS = {
+    1: { cols: 12, rows: 8 },
+    2: { cols: 14, rows: 9 },
+    3: { cols: 16, rows: 10 },
+    4: { cols: 18, rows: 12 },
+  };
+
+  const BUILDINGS = {
+    powerplant: {
+      id: "powerplant",
+      name: "Power Plant",
+      short: "PWR",
+      color: "#f59e0b",
+      fill: "rgba(245, 158, 11, 0.28)",
+      stroke: "#fbbf24",
+      key: "1",
+    },
+    house: {
+      id: "house",
+      name: "House",
+      short: "HSE",
+      color: "#38bdf8",
+      fill: "rgba(56, 189, 248, 0.26)",
+      stroke: "#7dd3fc",
+      key: "2",
+    },
+    factory: {
+      id: "factory",
+      name: "Factory",
+      short: "FAC",
+      color: "#f97316",
+      fill: "rgba(249, 115, 22, 0.28)",
+      stroke: "#fb923c",
+      key: "3",
+    },
+    farm: {
+      id: "farm",
+      name: "Farm",
+      short: "FRM",
+      color: "#22c55e",
+      fill: "rgba(34, 197, 94, 0.26)",
+      stroke: "#4ade80",
+      key: "4",
+    },
+    storage: {
+      id: "storage",
+      name: "Storage",
+      short: "STR",
+      color: "#a855f7",
+      fill: "rgba(168, 85, 247, 0.28)",
+      stroke: "#c084fc",
+      key: "5",
+    },
+  };
 
   const state = {
     width: 0,
@@ -25,6 +83,16 @@
       name: "Outpost Alpha",
       diff: "Easy",
     },
+    selectedBuilding: "powerplant",
+    grid: {
+      cols: 12,
+      rows: 8,
+      cellSize: 48,
+      originX: 0,
+      originY: 0,
+      cells: new Map(), // key "col,row" -> buildingId
+    },
+    hoverCell: null,
     pointer: {
       x: 0,
       y: 0,
@@ -39,6 +107,25 @@
     ],
   };
 
+  function computeGridLayout() {
+    const padX = 48;
+    const padTop = 76;
+    const padBottom = 96;
+    const availW = Math.max(200, state.width - padX * 2);
+    const availH = Math.max(200, state.height - padTop - padBottom);
+
+    const cellSize = Math.floor(
+      Math.min(availW / state.grid.cols, availH / state.grid.rows, 64)
+    );
+    state.grid.cellSize = Math.max(24, cellSize);
+    state.grid.originX = Math.floor(
+      (state.width - state.grid.cols * state.grid.cellSize) / 2
+    );
+    state.grid.originY = Math.floor(
+      padTop + (availH - state.grid.rows * state.grid.cellSize) / 2
+    );
+  }
+
   function resizeCanvas() {
     state.dpr = Math.min(window.devicePixelRatio || 1, 2);
     state.width = window.innerWidth;
@@ -50,6 +137,7 @@
     canvas.style.height = `${state.height}px`;
 
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    computeGridLayout();
   }
 
   function selectLevel(card) {
@@ -67,18 +155,45 @@
     state.selectedLevel = { id, code, name, diff };
     selectedSectorLabel.textContent = `${code} · ${name}`;
     hudSector.textContent = `G0616 · ${code} ${name}`;
+
+    const spec = SECTOR_GRIDS[id] || SECTOR_GRIDS[1];
+    state.grid.cols = spec.cols;
+    state.grid.rows = spec.rows;
+    state.grid.cells.clear();
+    computeGridLayout();
+  }
+
+  function selectBuilding(buildingId) {
+    if (!BUILDINGS[buildingId]) return;
+    state.selectedBuilding = buildingId;
+    buildButtons.forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.building === buildingId);
+    });
   }
 
   function startGame() {
     state.mode = "playing";
     menuOverlay.classList.add("is-hidden");
     gameHud.classList.remove("is-hidden");
+    buildBar.classList.remove("is-hidden");
+    computeGridLayout();
   }
 
   function openMenu() {
     state.mode = "menu";
     menuOverlay.classList.remove("is-hidden");
     gameHud.classList.add("is-hidden");
+    buildBar.classList.add("is-hidden");
+    state.hoverCell = null;
+  }
+
+  function getCellAt(x, y) {
+    const col = Math.floor((x - state.grid.originX) / state.grid.cellSize);
+    const row = Math.floor((y - state.grid.originY) / state.grid.cellSize);
+    if (col < 0 || row < 0 || col >= state.grid.cols || row >= state.grid.rows) {
+      return null;
+    }
+    return { col, row };
   }
 
   function bindEvents() {
@@ -88,12 +203,23 @@
       card.addEventListener("click", () => selectLevel(card));
     });
 
+    buildButtons.forEach((btn) => {
+      btn.addEventListener("click", () => selectBuilding(btn.dataset.building));
+    });
+
     startBtn.addEventListener("click", startGame);
     menuBtn.addEventListener("click", openMenu);
+    clearBtn.addEventListener("click", () => state.grid.cells.clear());
 
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.mode === "playing") {
+      if (state.mode !== "playing") return;
+      if (e.key === "Escape") {
         openMenu();
+        return;
+      }
+      const match = Object.values(BUILDINGS).find((b) => b.key === e.key);
+      if (match) {
+        selectBuilding(match.id);
       }
     });
 
@@ -101,10 +227,29 @@
       state.pointer.x = e.clientX;
       state.pointer.y = e.clientY;
       state.pointer.active = true;
+      state.hoverCell = state.mode === "playing" ? getCellAt(e.clientX, e.clientY) : null;
     });
 
     canvas.addEventListener("pointerleave", () => {
       state.pointer.active = false;
+      state.hoverCell = null;
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (state.mode !== "playing") return;
+      const cell = getCellAt(e.clientX, e.clientY);
+      if (!cell) return;
+      const key = `${cell.col},${cell.row}`;
+
+      if (e.button === 2) {
+        state.grid.cells.delete(key);
+      } else if (e.button === 0) {
+        state.grid.cells.set(key, state.selectedBuilding);
+      }
+    });
+
+    canvas.addEventListener("contextmenu", (e) => {
+      if (state.mode === "playing") e.preventDefault();
     });
   }
 
@@ -113,9 +258,7 @@
     const major = minor * 4;
 
     ctx.lineWidth = 1;
-
-    // Minor grid lines
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.05)";
     ctx.beginPath();
     for (let x = 0; x <= state.width; x += minor) {
       ctx.moveTo(x, 0);
@@ -127,8 +270,7 @@
     }
     ctx.stroke();
 
-    // Major sector lines
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.11)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.09)";
     ctx.beginPath();
     for (let x = 0; x <= state.width; x += major) {
       ctx.moveTo(x, 0);
@@ -148,7 +290,6 @@
     const angle = state.elapsed * 0.35;
 
     ctx.save();
-    // Concentric rings
     ctx.strokeStyle = "rgba(56, 189, 248, 0.1)";
     ctx.lineWidth = 1;
     [0.35, 0.68, 1].forEach((scale) => {
@@ -157,14 +298,12 @@
       ctx.stroke();
     });
 
-    // Rotating sweep arc
     ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
     ctx.stroke();
-
     ctx.restore();
   }
 
@@ -176,7 +315,6 @@
     }));
 
     ctx.save();
-    // Dashed supply lines
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = "rgba(56, 189, 248, 0.2)";
     ctx.lineWidth = 1.5;
@@ -188,7 +326,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Nodes
     const pulse = 0.5 + 0.5 * Math.sin(state.elapsed * 2.2);
     pts.forEach((p, idx) => {
       const isHQ = idx === 2;
@@ -210,48 +347,140 @@
     ctx.restore();
   }
 
-  function drawActiveSectorHint() {
-    if (state.mode !== "playing") return;
-
-    const cx = state.width / 2;
-    const cy = state.height / 2;
+  function drawBuilding(col, row, buildingId, isGhost = false) {
+    const b = BUILDINGS[buildingId];
+    if (!b) return;
+    const cs = state.grid.cellSize;
+    const pad = Math.max(3, Math.floor(cs * 0.08));
+    const x = state.grid.originX + col * cs + pad;
+    const y = state.grid.originY + row * cs + pad;
+    const size = cs - pad * 2;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
 
     ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
-    ctx.font = "700 22px system-ui, sans-serif";
-    ctx.fillText(`Sector ${state.selectedLevel.code}: ${state.selectedLevel.name}`, cx, cy - 10);
+    ctx.globalAlpha = isGhost ? 0.55 : 1;
 
-    ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
-    ctx.font = "13px system-ui, sans-serif";
-    ctx.fillText("Tactical grid active · Press Esc to return to menu", cx, cy + 18);
+    // Building tile body
+    ctx.fillStyle = b.fill;
+    ctx.strokeStyle = b.stroke;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Unique inner emblem color
+    ctx.fillStyle = b.color;
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 2;
+
+    const r = size * 0.26;
+    if (buildingId === "powerplant") {
+      // Lightning bolt
+      ctx.beginPath();
+      ctx.moveTo(cx + r * 0.15, cy - r);
+      ctx.lineTo(cx - r * 0.55, cy + r * 0.1);
+      ctx.lineTo(cx + r * 0.05, cy + r * 0.1);
+      ctx.lineTo(cx - r * 0.15, cy + r);
+      ctx.lineTo(cx + r * 0.55, cy - r * 0.1);
+      ctx.lineTo(cx - r * 0.05, cy - r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+    } else if (buildingId === "house") {
+      // House silhouette
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.9);
+      ctx.lineTo(cx + r, cy - r * 0.05);
+      ctx.lineTo(cx + r * 0.65, cy - r * 0.05);
+      ctx.lineTo(cx + r * 0.65, cy + r * 0.85);
+      ctx.lineTo(cx - r * 0.65, cy + r * 0.85);
+      ctx.lineTo(cx - r * 0.65, cy - r * 0.05);
+      ctx.lineTo(cx - r, cy - r * 0.05);
+      ctx.closePath();
+      ctx.fill();
+    } else if (buildingId === "factory") {
+      // Sawtooth roof factory
+      ctx.beginPath();
+      ctx.moveTo(cx - r, cy + r * 0.8);
+      ctx.lineTo(cx - r, cy - r * 0.15);
+      ctx.lineTo(cx - r * 0.25, cy - r * 0.15);
+      ctx.lineTo(cx - r * 0.25, cy - r * 0.65);
+      ctx.lineTo(cx + r * 0.4, cy - r * 0.15);
+      ctx.lineTo(cx + r * 0.4, cy - r * 0.65);
+      ctx.lineTo(cx + r, cy - r * 0.15);
+      ctx.lineTo(cx + r, cy + r * 0.8);
+      ctx.closePath();
+      ctx.fill();
+    } else if (buildingId === "farm") {
+      // Crop rows
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.8, cy - r * 0.55);
+      ctx.lineTo(cx + r * 0.8, cy - r * 0.55);
+      ctx.moveTo(cx - r * 0.8, cy);
+      ctx.lineTo(cx + r * 0.8, cy);
+      ctx.moveTo(cx - r * 0.8, cy + r * 0.55);
+      ctx.lineTo(cx + r * 0.8, cy + r * 0.55);
+      ctx.stroke();
+    } else if (buildingId === "storage") {
+      // Crate / diamond box
+      ctx.strokeRect(cx - r * 0.72, cy - r * 0.72, r * 1.44, r * 1.44);
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.72, cy - r * 0.72);
+      ctx.lineTo(cx + r * 0.72, cy + r * 0.72);
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
-  function drawPointerReticle() {
-    if (!state.pointer.active || state.mode !== "playing") return;
-    const { x, y } = state.pointer;
+  function drawBaseGrid() {
+    const { cols, rows, cellSize, originX, originY, cells } = state.grid;
+    const gridW = cols * cellSize;
+    const gridH = rows * cellSize;
 
     ctx.save();
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
-    ctx.lineWidth = 1.5;
-
+    // Base grid backdrop
+    ctx.fillStyle = "rgba(15, 23, 38, 0.72)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.roundRect(originX - 2, originY - 2, gridW + 4, gridH + 4, 8);
+    ctx.fill();
     ctx.stroke();
 
+    // Inner cell lines
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x - 16, y);
-    ctx.lineTo(x - 6, y);
-    ctx.moveTo(x + 6, y);
-    ctx.lineTo(x + 16, y);
-    ctx.moveTo(x, y - 16);
-    ctx.lineTo(x, y - 6);
-    ctx.moveTo(x, y + 6);
-    ctx.lineTo(x, y + 16);
+    for (let c = 1; c < cols; c++) {
+      const x = originX + c * cellSize;
+      ctx.moveTo(x, originY);
+      ctx.lineTo(x, originY + gridH);
+    }
+    for (let r = 1; r < rows; r++) {
+      const y = originY + r * cellSize;
+      ctx.moveTo(originX, y);
+      ctx.lineTo(originX + gridW, y);
+    }
     ctx.stroke();
     ctx.restore();
+
+    // Placed buildings
+    cells.forEach((buildingId, key) => {
+      const [col, row] = key.split(",").map(Number);
+      drawBuilding(col, row, buildingId, false);
+    });
+
+    // Hover preview
+    if (state.hoverCell) {
+      drawBuilding(
+        state.hoverCell.col,
+        state.hoverCell.row,
+        state.selectedBuilding,
+        true
+      );
+    }
   }
 
   function update(dt) {
@@ -273,10 +502,13 @@
     ctx.fillRect(0, 0, state.width, state.height);
 
     drawTacticalGrid();
-    drawRadarSweep();
-    drawStrategicNodes();
-    drawActiveSectorHint();
-    drawPointerReticle();
+
+    if (state.mode === "menu") {
+      drawRadarSweep();
+      drawStrategicNodes();
+    } else {
+      drawBaseGrid();
+    }
   }
 
   function gameLoop(timestamp) {
