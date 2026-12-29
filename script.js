@@ -7,6 +7,12 @@
   const menuOverlay = document.getElementById("menu-overlay");
   const gameHud = document.getElementById("game-hud");
   const buildBar = document.getElementById("build-bar");
+  const selectedInfo = document.getElementById("selected-building-info");
+  const infoSwatch = document.getElementById("info-swatch");
+  const infoName = document.getElementById("info-name");
+  const infoRole = document.getElementById("info-role");
+  const infoDesc = document.getElementById("info-desc");
+  const infoStats = document.getElementById("info-stats");
   const startBtn = document.getElementById("start-btn");
   const menuBtn = document.getElementById("menu-btn");
   const clearBtn = document.getElementById("clear-btn");
@@ -26,6 +32,9 @@
     powerplant: {
       id: "powerplant",
       name: "Power Plant",
+      role: "Energy",
+      desc: "Generates steady electricity to keep base structures online.",
+      stats: "Cost: 150 · Output: +20 PWR · Key: 1",
       short: "PWR",
       color: "#f59e0b",
       fill: "rgba(245, 158, 11, 0.28)",
@@ -35,6 +44,9 @@
     house: {
       id: "house",
       name: "House",
+      role: "Population",
+      desc: "Provides living quarters for workers and increases base capacity.",
+      stats: "Cost: 80 · Capacity: +5 POP · Key: 2",
       short: "HSE",
       color: "#38bdf8",
       fill: "rgba(56, 189, 248, 0.26)",
@@ -44,6 +56,9 @@
     factory: {
       id: "factory",
       name: "Factory",
+      role: "Industry",
+      desc: "Manufactures materials and components for base expansion.",
+      stats: "Cost: 220 · Output: +10 MAT · Key: 3",
       short: "FAC",
       color: "#f97316",
       fill: "rgba(249, 115, 22, 0.28)",
@@ -53,6 +68,9 @@
     farm: {
       id: "farm",
       name: "Farm",
+      role: "Food",
+      desc: "Produces food supplies needed to sustain your population.",
+      stats: "Cost: 100 · Output: +12 FOOD · Key: 4",
       short: "FRM",
       color: "#22c55e",
       fill: "rgba(34, 197, 94, 0.26)",
@@ -62,6 +80,9 @@
     storage: {
       id: "storage",
       name: "Storage",
+      role: "Logistics",
+      desc: "Expands stockpile capacity for food, power cells, and materials.",
+      stats: "Cost: 120 · Capacity: +100 CAP · Key: 5",
       short: "STR",
       color: "#a855f7",
       fill: "rgba(168, 85, 247, 0.28)",
@@ -110,7 +131,7 @@
   function computeGridLayout() {
     const padX = 48;
     const padTop = 76;
-    const padBottom = 96;
+    const padBottom = 166;
     const availW = Math.max(200, state.width - padX * 2);
     const availH = Math.max(200, state.height - padTop - padBottom);
 
@@ -164,11 +185,34 @@
   }
 
   function selectBuilding(buildingId) {
-    if (!BUILDINGS[buildingId]) return;
+    const b = BUILDINGS[buildingId];
+    if (!b) return;
     state.selectedBuilding = buildingId;
+
     buildButtons.forEach((btn) => {
-      btn.classList.toggle("is-selected", btn.dataset.building === buildingId);
+      const isSelected = btn.dataset.building === buildingId;
+      btn.classList.toggle("is-selected", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
+      if (isSelected) {
+        btn.style.borderColor = b.color;
+        btn.style.background = b.fill;
+        btn.style.boxShadow = `0 0 0 1px ${b.color}, 0 6px 18px ${b.fill}`;
+      } else {
+        btn.style.borderColor = "";
+        btn.style.background = "";
+        btn.style.boxShadow = "";
+      }
     });
+
+    infoSwatch.style.background = b.color;
+    infoSwatch.style.boxShadow = `0 0 10px ${b.fill}`;
+    infoName.textContent = b.name;
+    infoRole.textContent = b.role;
+    infoRole.style.color = b.color;
+    infoRole.style.borderColor = b.color;
+    infoDesc.textContent = b.desc;
+    infoStats.textContent = b.stats;
+    selectedInfo.style.borderColor = b.color;
   }
 
   function startGame() {
@@ -176,6 +220,8 @@
     menuOverlay.classList.add("is-hidden");
     gameHud.classList.remove("is-hidden");
     buildBar.classList.remove("is-hidden");
+    selectedInfo.classList.remove("is-hidden");
+    selectBuilding(state.selectedBuilding);
     computeGridLayout();
   }
 
@@ -184,6 +230,7 @@
     menuOverlay.classList.remove("is-hidden");
     gameHud.classList.add("is-hidden");
     buildBar.classList.add("is-hidden");
+    selectedInfo.classList.add("is-hidden");
     state.hoverCell = null;
   }
 

@@ -344,6 +344,65 @@ body {
   background: rgba(30, 41, 59, 0.9);
 }
 
+/* Selected Building Info Card */
+.selected-info {
+  position: absolute;
+  bottom: 82px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px));
+  padding: 10px 14px;
+  background: rgba(15, 23, 38, 0.9);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  transition: opacity 0.2s ease, visibility 0.2s ease, border-color 0.2s ease;
+  pointer-events: none;
+}
+
+.selected-info.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.selected-info-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.selected-info-header strong {
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.info-role {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.info-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.info-stats {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* Bottom Building Palette */
 .build-bar {
   position: absolute;
