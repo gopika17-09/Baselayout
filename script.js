@@ -220,6 +220,8 @@
     victoryShown: false,
     gameOver: false,
     floatingPopups: [], // { x, y, text, color, life, maxLife }
+    ripples: [], // { x, y, color, life, maxLife }
+    spawnAnims: new Map(), // key "col,row" -> age in seconds
     pointer: {
       x: 0,
       y: 0,
@@ -482,6 +484,17 @@
     }
   }
 
+  function spawnRipple(col, row, color = "#38bdf8") {
+    const cs = state.grid.cellSize;
+    state.ripples.push({
+      x: state.grid.originX + col * cs + cs / 2,
+      y: state.grid.originY + row * cs + cs / 2,
+      color,
+      life: 0.45,
+      maxLife: 0.45,
+    });
+  }
+
   function spawnPopup(col, row, text, color = "#fbbf24") {
     const cs = state.grid.cellSize;
     state.floatingPopups.push({
@@ -528,6 +541,8 @@
   function restartLevel() {
     state.grid.cells.clear();
     state.floatingPopups = [];
+    state.ripples = [];
+    state.spawnAnims.clear();
     state.spentScore = 0;
     state.selectedPlacedKey = null;
     state.victoryShown = false;
@@ -801,6 +816,8 @@
             level: 1,
             rotation: state.placementRotation,
           });
+          state.spawnAnims.set(key, 0);
+          spawnRipple(cell.col, cell.row, BUILDINGS[state.selectedBuilding].color);
           clearPlacementWarning();
 
           let bonusGained = 0;
@@ -940,6 +957,16 @@
     const cy = y + size / 2;
 
     ctx.save();
+    const animKey = `${col},${row}`;
+    const animAge = state.spawnAnims.get(animKey);
+    if (!isGhost && animAge !== undefined) {
+      const t = Math.min(1, animAge / 0.22);
+      // Smooth elastic pop-in curve
+      const scale = t < 0.7 ? 0.65 + (t / 0.7) * 0.43 : 1.08 - ((t - 0.7) / 0.3) * 0.08;
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.translate(-cx, -cy);
+    }
     ctx.globalAlpha = isGhost ? 0.55 : 1;
 
     // Building tile body
@@ -1117,8 +1144,24 @@
       drawInvalidCell(state.warning.col, state.warning.row, pulse);
     }
 
-    // Floating bonus popups
+    // Floating bonus popups & placement success ripples
+    drawRipples();
     drawFloatingPopups();
+  }
+
+  function drawRipples() {
+    const maxR = state.grid.cellSize * 0.85;
+    ctx.save();
+    state.ripples.forEach((rp) => {
+      const p = 1 - rp.life / rp.maxLife;
+      ctx.globalAlpha = Math.max(0, (1 - p) * 0.75);
+      ctx.strokeStyle = rp.color;
+      ctx.lineWidth = 2.5 * (1 - p * 0.5);
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, maxR * (0.25 + p * 0.75), 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.restore();
   }
 
   function drawAdjacencyLinks() {
@@ -1155,7 +1198,8 @@
         const mx = (x1 + x2) / 2;
         const my = (y1 + y2) / 2;
 
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+        const linkPulse = 0.68 + 0.32 * Math.sin(state.elapsed * 4);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${linkPulse})`;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
@@ -1358,6 +1402,21 @@
         state.floatingPopups.splice(i, 1);
       }
     }
+    for (let i = state.ripples.length - 1; i >= 0; i--) {
+      const rp = state.ripples[i];
+      rp.life -= dt;
+      if (rp.life <= 0) {
+        state.ripples.splice(i, 1);
+      }
+    }
+    state.spawnAnims.forEach((age, key) => {
+      const next = age + dt;
+      if (next >= 0.22) {
+        state.spawnAnims.delete(key);
+      } else {
+        state.spawnAnims.set(key, next);
+      }
+    });
   }
 
   function render() {
