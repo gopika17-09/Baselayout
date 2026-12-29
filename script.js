@@ -27,6 +27,9 @@
   const infoDesc = document.getElementById("info-desc");
   const infoStats = document.getElementById("info-stats");
   const startBtn = document.getElementById("start-btn");
+  const continueBtn = document.getElementById("continue-btn");
+  const menuSaveBtn = document.getElementById("menu-save-btn");
+  const saveBtn = document.getElementById("save-btn");
   const muteBtn = document.getElementById("mute-btn");
   const volumeSlider = document.getElementById("volume-slider");
   const rotateBtn = document.getElementById("rotate-btn");
@@ -65,6 +68,8 @@
   const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
   const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
+
+  const SAVE_KEY = "g0616_baselayout_save_v1";
 
   const UPGRADE_COSTS = { 1: 30, 2: 60 }; // Cost to upgrade from level -> level+1
   const MAX_BUILDING_LEVEL = 3;
@@ -216,6 +221,8 @@
     warning: null, // { col, row, timer }
     score: 0,
     spentScore: 0,
+    completedLevels: [],
+    unlockedLevels: ["1"],
     selectedPlacedKey: null,
     timeLeft: null, // seconds or null if untimed
     tutorialDismissed: false,
@@ -430,6 +437,69 @@
     },
   };
 
+  function saveGame(showFeedback = false) {
+    try {
+      const payload = {
+        levelId: state.selectedLevel.id,
+        score: state.score,
+        spentScore: state.spentScore,
+        timeLeft: state.timeLeft,
+        completedLevels: state.completedLevels,
+        unlockedLevels: state.unlockedLevels,
+        cells: Array.from(state.grid.cells.entries()),
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      if (continueBtn) continueBtn.classList.remove("is-hidden");
+      if (showFeedback && saveBtn) {
+        saveBtn.textContent = "Saved!";
+        window.setTimeout(() => { saveBtn.textContent = "Save"; }, 1200);
+      }
+      if (showFeedback && menuSaveBtn) {
+        menuSaveBtn.textContent = "Saved!";
+        window.setTimeout(() => { menuSaveBtn.textContent = "Save Game"; }, 1200);
+      }
+    } catch (_) {
+      // Ignore storage quota or private browsing errors
+    }
+  }
+
+  function loadGame() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (Array.isArray(data.completedLevels)) {
+        state.completedLevels = data.completedLevels;
+      }
+      if (Array.isArray(data.unlockedLevels)) {
+        state.unlockedLevels = data.unlockedLevels;
+      }
+      const targetCard = levelCards.find((c) => c.dataset.level === String(data.levelId || "1"));
+      if (targetCard) selectLevel(targetCard);
+
+      state.spentScore = Number(data.spentScore) || 0;
+      state.grid.cells = new Map(Array.isArray(data.cells) ? data.cells : []);
+      if (typeof data.timeLeft === "number" && LEVEL_TIMERS[state.selectedLevel.id]) {
+        state.timeLeft = data.timeLeft;
+        hudTimer.textContent = `${Math.ceil(state.timeLeft)}s`;
+      }
+      recalculateScore();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function checkSavedGame() {
+    try {
+      if (localStorage.getItem(SAVE_KEY) && continueBtn) {
+        continueBtn.classList.remove("is-hidden");
+      }
+    } catch (_) {
+      // ignore
+    }
+  }
+
   function getCellType(entry) {
     return typeof entry === "string" ? entry : entry.type;
   }
@@ -568,6 +638,14 @@
     ) {
       state.victoryShown = true;
       state.mode = "won";
+      if (!state.completedLevels.includes(state.selectedLevel.id)) {
+        state.completedLevels.push(state.selectedLevel.id);
+      }
+      const nextUnlockId = String(Number(state.selectedLevel.id) + 1);
+      if (!state.unlockedLevels.includes(nextUnlockId)) {
+        state.unlockedLevels.push(nextUnlockId);
+      }
+      saveGame(false);
       audio.playWin();
       victoryTitle.textContent = `Level ${state.selectedLevel.id} Complete!`;
       victoryTarget.textContent = String(target);
@@ -801,6 +879,11 @@
     });
 
     startBtn.addEventListener("click", startGame);
+    continueBtn.addEventListener("click", () => {
+      if (loadGame()) startGame();
+    });
+    menuSaveBtn.addEventListener("click", () => saveGame(true));
+    saveBtn.addEventListener("click", () => saveGame(true));
     muteBtn.addEventListener("click", () => audio.toggleMute());
     volumeSlider.addEventListener("input", (e) => audio.setVolume(parseFloat(e.target.value)));
     rotateBtn.addEventListener("click", rotatePlacement);
@@ -1560,6 +1643,7 @@
   function init() {
     resizeCanvas();
     bindEvents();
+    checkSavedGame();
     requestAnimationFrame(gameLoop);
   }
 
