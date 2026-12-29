@@ -46,6 +46,8 @@
   const victoryTarget = document.getElementById("victory-target");
   const victoryScore = document.getElementById("victory-score");
   const nextLevelBtn = document.getElementById("next-level-btn");
+  const victoryRestartBtn = document.getElementById("victory-restart-btn");
+  const victoryMenuBtn = document.getElementById("victory-menu-btn");
   const keepBuildingBtn = document.getElementById("keep-building-btn");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const gameoverScore = document.getElementById("gameover-score");
@@ -602,6 +604,8 @@
       state.mode = "playing";
       victoryOverlay.classList.add("is-hidden");
     });
+    victoryRestartBtn.addEventListener("click", restartLevel);
+    victoryMenuBtn.addEventListener("click", openMenu);
     nextLevelBtn.addEventListener("click", () => {
       const nextId = String(Number(state.selectedLevel.id) + 1);
       const nextCard = levelCards.find((c) => c.dataset.level === nextId);
