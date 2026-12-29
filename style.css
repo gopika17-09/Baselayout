@@ -355,9 +355,74 @@ body {
   font-size: 13px;
 }
 
+.hud-target {
+  font-size: 12px;
+  color: var(--easy);
+  font-weight: 700;
+}
+
+.hud-target.is-hidden {
+  display: none;
+}
+
 .score-breakdown {
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/* Victory Modal */
+.victory-overlay {
+  z-index: 20;
+  background: rgba(7, 11, 19, 0.72);
+}
+
+.victory-card {
+  width: min(440px, calc(100vw - 32px));
+  padding: 28px 26px;
+  text-align: center;
+  background: rgba(15, 23, 38, 0.96);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), 0 0 32px rgba(52, 211, 153, 0.16);
+}
+
+.victory-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--easy);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 999px;
+  padding: 3px 10px;
+  margin-bottom: 12px;
+}
+
+.victory-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+
+.victory-text {
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.5;
+  margin-bottom: 22px;
+}
+
+.victory-text strong {
+  color: #fbbf24;
+}
+
+.victory-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .hud-actions {

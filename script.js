@@ -27,10 +27,20 @@
   const selectedSectorLabel = document.getElementById("selected-sector-label");
   const hudSector = document.getElementById("hud-sector");
   const hudScore = document.getElementById("hud-score");
+  const hudTarget = document.getElementById("hud-target");
   const hudScoreBreakdown = document.getElementById("hud-score-breakdown");
   const scoreChip = document.getElementById("score-chip");
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const victoryTarget = document.getElementById("victory-target");
+  const victoryScore = document.getElementById("victory-score");
+  const nextLevelBtn = document.getElementById("next-level-btn");
+  const keepBuildingBtn = document.getElementById("keep-building-btn");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
   const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
+
+  const LEVEL_TARGETS = {
+    1: 100,
+  };
 
   const SECTOR_GRIDS = {
     1: { cols: 12, rows: 8 },
@@ -144,6 +154,7 @@
     warning: null, // { col, row, timer }
     score: 0,
     tutorialDismissed: false,
+    victoryShown: false,
     floatingPopups: [], // { x, y, text, color, life, maxLife }
     pointer: {
       x: 0,
@@ -284,6 +295,16 @@
     hudScore.textContent = String(total);
     hudScoreBreakdown.textContent = `(${baseScore} base · +${bonusScore} bonus)`;
 
+    const target = LEVEL_TARGETS[state.selectedLevel.id];
+    if (hudTarget) {
+      if (target) {
+        hudTarget.textContent = `/ ${target}`;
+        hudTarget.classList.remove("is-hidden");
+      } else {
+        hudTarget.classList.add("is-hidden");
+      }
+    }
+
     if (animate && scoreChip) {
       scoreChip.classList.remove("is-updated");
       void scoreChip.offsetWidth;
@@ -292,6 +313,18 @@
     }
 
     updateTutorial();
+
+    if (
+      state.mode === "playing" &&
+      target &&
+      total >= target &&
+      !state.victoryShown
+    ) {
+      state.victoryShown = true;
+      victoryTarget.textContent = String(target);
+      victoryScore.textContent = String(total);
+      victoryOverlay.classList.remove("is-hidden");
+    }
   }
 
   function spawnPopup(col, row, text, color = "#fbbf24") {
@@ -309,6 +342,8 @@
   function clearGrid() {
     state.grid.cells.clear();
     state.floatingPopups = [];
+    state.victoryShown = false;
+    victoryOverlay.classList.add("is-hidden");
     clearPlacementWarning();
     recalculateScore();
   }
@@ -327,6 +362,8 @@
 
     state.selectedLevel = { id, code, name, diff };
     state.tutorialDismissed = false;
+    state.victoryShown = false;
+    victoryOverlay.classList.add("is-hidden");
     selectedSectorLabel.textContent = `${code} · ${name}`;
     hudSector.textContent = `G0616 · ${code} ${name}`;
 
@@ -397,6 +434,7 @@
     gameHud.classList.add("is-hidden");
     buildBar.classList.add("is-hidden");
     selectedInfo.classList.add("is-hidden");
+    victoryOverlay.classList.add("is-hidden");
     clearPlacementWarning();
     state.hoverCell = null;
     updateTutorial();
@@ -428,6 +466,17 @@
     tutorialClose.addEventListener("click", () => {
       state.tutorialDismissed = true;
       updateTutorial();
+    });
+    keepBuildingBtn.addEventListener("click", () => {
+      victoryOverlay.classList.add("is-hidden");
+    });
+    nextLevelBtn.addEventListener("click", () => {
+      const level2Card = levelCards.find((c) => c.dataset.level === "2");
+      if (level2Card) {
+        selectLevel(level2Card);
+      }
+      victoryOverlay.classList.add("is-hidden");
+      startGame();
     });
 
     window.addEventListener("keydown", (e) => {
