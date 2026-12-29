@@ -20,6 +20,8 @@
   const selectedSectorLabel = document.getElementById("selected-sector-label");
   const hudSector = document.getElementById("hud-sector");
   const hudScore = document.getElementById("hud-score");
+  const hudScoreBreakdown = document.getElementById("hud-score-breakdown");
+  const scoreChip = document.getElementById("score-chip");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
   const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
 
@@ -190,9 +192,10 @@
     );
   }
 
-  function recalculateScore() {
-    const basePoints = 10;
-    let total = state.grid.cells.size * basePoints;
+  function recalculateScore(animate = false) {
+    const basePerBuilding = 10;
+    const baseScore = state.grid.cells.size * basePerBuilding;
+    let bonusScore = 0;
     const countedPairs = new Set();
 
     state.grid.cells.forEach((typeA, keyA) => {
@@ -206,12 +209,21 @@
 
         const typeB = state.grid.cells.get(keyB);
         const rule = getAdjacencyBonus(typeA, typeB);
-        if (rule) total += rule.bonus;
+        if (rule) bonusScore += rule.bonus;
       });
     });
 
+    const total = baseScore + bonusScore;
     state.score = total;
     hudScore.textContent = String(total);
+    hudScoreBreakdown.textContent = `(${baseScore} base · +${bonusScore} bonus)`;
+
+    if (animate && scoreChip) {
+      scoreChip.classList.remove("is-updated");
+      void scoreChip.offsetWidth;
+      scoreChip.classList.add("is-updated");
+      window.setTimeout(() => scoreChip.classList.remove("is-updated"), 220);
+    }
   }
 
   function spawnPopup(col, row, text, color = "#fbbf24") {
@@ -375,7 +387,7 @@
 
       if (e.button === 2) {
         if (state.grid.cells.delete(key)) {
-          recalculateScore();
+          recalculateScore(true);
         }
         if (state.warning && state.warning.col === cell.col && state.warning.row === cell.row) {
           clearPlacementWarning();
@@ -407,7 +419,7 @@
           if (bonusGained === 0) {
             spawnPopup(cell.col, cell.row, "+10", "#cbd5e1");
           }
-          recalculateScore();
+          recalculateScore(true);
         }
       }
     });

@@ -340,9 +340,24 @@ body {
   gap: 8px;
 }
 
+.hud-score {
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hud-score.is-updated {
+  transform: scale(1.06);
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+
 .hud-score strong {
   color: #fbbf24;
   font-size: 13px;
+}
+
+.score-breakdown {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .hud-actions {
