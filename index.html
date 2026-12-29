@@ -109,9 +109,15 @@
 
     <!-- In-Game Minimal HUD -->
     <div id="game-hud" class="game-hud is-hidden" aria-live="polite">
-      <div class="hud-chip">
-        <span class="hud-dot"></span>
-        <span id="hud-sector">G0616 · 01 Outpost Alpha</span>
+      <div class="hud-left">
+        <div class="hud-chip">
+          <span class="hud-dot"></span>
+          <span id="hud-sector">G0616 · 01 Outpost Alpha</span>
+        </div>
+        <div class="hud-chip hud-score">
+          <span>Score:</span>
+          <strong id="hud-score">0</strong>
+        </div>
       </div>
       <div class="hud-actions">
         <button type="button" id="clear-btn" class="btn-secondary">Clear Grid</button>

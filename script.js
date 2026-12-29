@@ -19,6 +19,7 @@
   const clearBtn = document.getElementById("clear-btn");
   const selectedSectorLabel = document.getElementById("selected-sector-label");
   const hudSector = document.getElementById("hud-sector");
+  const hudScore = document.getElementById("hud-score");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
   const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
 
@@ -92,6 +93,22 @@
     },
   };
 
+  // Symmetric adjacency bonus rules (orthogonal neighbors)
+  const ADJACENCY_BONUSES = [
+    { a: "house", b: "powerplant", bonus: 15, label: "Powered Home" },
+    { a: "farm", b: "storage", bonus: 15, label: "Cold Storage" },
+    { a: "factory", b: "powerplant", bonus: 20, label: "Industrial Grid" },
+    { a: "factory", b: "storage", bonus: 15, label: "Supply Chain" },
+    { a: "house", b: "farm", bonus: 10, label: "Fresh Market" },
+  ];
+
+  const NEIGHBORS = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ];
+
   const state = {
     width: 0,
     height: 0,
@@ -116,6 +133,8 @@
     },
     hoverCell: null,
     warning: null, // { col, row, timer }
+    score: 0,
+    floatingPopups: [], // { x, y, text, color, life, maxLife }
     pointer: {
       x: 0,
       y: 0,
@@ -163,6 +182,57 @@
     computeGridLayout();
   }
 
+  function getAdjacencyBonus(typeA, typeB) {
+    return ADJACENCY_BONUSES.find(
+      (rule) =>
+        (rule.a === typeA && rule.b === typeB) ||
+        (rule.a === typeB && rule.b === typeA)
+    );
+  }
+
+  function recalculateScore() {
+    const basePoints = 10;
+    let total = state.grid.cells.size * basePoints;
+    const countedPairs = new Set();
+
+    state.grid.cells.forEach((typeA, keyA) => {
+      const [col, row] = keyA.split(",").map(Number);
+      NEIGHBORS.forEach(([dc, dr]) => {
+        const keyB = `${col + dc},${row + dr}`;
+        if (!state.grid.cells.has(keyB)) return;
+        const pairKey = keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
+        if (countedPairs.has(pairKey)) return;
+        countedPairs.add(pairKey);
+
+        const typeB = state.grid.cells.get(keyB);
+        const rule = getAdjacencyBonus(typeA, typeB);
+        if (rule) total += rule.bonus;
+      });
+    });
+
+    state.score = total;
+    hudScore.textContent = String(total);
+  }
+
+  function spawnPopup(col, row, text, color = "#fbbf24") {
+    const cs = state.grid.cellSize;
+    state.floatingPopups.push({
+      x: state.grid.originX + col * cs + cs / 2,
+      y: state.grid.originY + row * cs + cs * 0.35,
+      text,
+      color,
+      life: 1.4,
+      maxLife: 1.4,
+    });
+  }
+
+  function clearGrid() {
+    state.grid.cells.clear();
+    state.floatingPopups = [];
+    clearPlacementWarning();
+    recalculateScore();
+  }
+
   function selectLevel(card) {
     levelCards.forEach((btn) => {
       const active = btn === card;
@@ -183,6 +253,8 @@
     state.grid.cols = spec.cols;
     state.grid.rows = spec.rows;
     state.grid.cells.clear();
+    state.floatingPopups = [];
+    recalculateScore();
     computeGridLayout();
   }
 
@@ -269,7 +341,7 @@
 
     startBtn.addEventListener("click", startGame);
     menuBtn.addEventListener("click", openMenu);
-    clearBtn.addEventListener("click", () => state.grid.cells.clear());
+    clearBtn.addEventListener("click", clearGrid);
 
     window.addEventListener("keydown", (e) => {
       if (state.mode !== "playing") return;
@@ -302,7 +374,9 @@
       const key = `${cell.col},${cell.row}`;
 
       if (e.button === 2) {
-        state.grid.cells.delete(key);
+        if (state.grid.cells.delete(key)) {
+          recalculateScore();
+        }
         if (state.warning && state.warning.col === cell.col && state.warning.row === cell.row) {
           clearPlacementWarning();
         }
@@ -312,6 +386,28 @@
         } else {
           state.grid.cells.set(key, state.selectedBuilding);
           clearPlacementWarning();
+
+          let bonusGained = 0;
+          NEIGHBORS.forEach(([dc, dr]) => {
+            const nKey = `${cell.col + dc},${cell.row + dr}`;
+            const neighborType = state.grid.cells.get(nKey);
+            if (!neighborType) return;
+            const rule = getAdjacencyBonus(state.selectedBuilding, neighborType);
+            if (rule) {
+              bonusGained += rule.bonus;
+              spawnPopup(
+                cell.col + dc * 0.5,
+                cell.row + dr * 0.5,
+                `+${rule.bonus} ${rule.label}`,
+                "#fbbf24"
+              );
+            }
+          });
+
+          if (bonusGained === 0) {
+            spawnPopup(cell.col, cell.row, "+10", "#cbd5e1");
+          }
+          recalculateScore();
         }
       }
     });
@@ -540,6 +636,9 @@
       drawBuilding(col, row, buildingId, false);
     });
 
+    // Active adjacency bonus connectors
+    drawAdjacencyLinks();
+
     // Hover preview / invalid cell indicator
     if (state.hoverCell) {
       const hoverKey = `${state.hoverCell.col},${state.hoverCell.row}`;
@@ -560,6 +659,80 @@
       const pulse = 0.55 + 0.45 * Math.sin(state.elapsed * 18);
       drawInvalidCell(state.warning.col, state.warning.row, pulse);
     }
+
+    // Floating bonus popups
+    drawFloatingPopups();
+  }
+
+  function drawAdjacencyLinks() {
+    const cs = state.grid.cellSize;
+    const countedPairs = new Set();
+
+    ctx.save();
+    state.grid.cells.forEach((typeA, keyA) => {
+      const [c1, r1] = keyA.split(",").map(Number);
+      NEIGHBORS.forEach(([dc, dr]) => {
+        const c2 = c1 + dc;
+        const r2 = r1 + dr;
+        const keyB = `${c2},${r2}`;
+        const typeB = state.grid.cells.get(keyB);
+        if (!typeB) return;
+
+        const pairKey = keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
+        if (countedPairs.has(pairKey)) return;
+        countedPairs.add(pairKey);
+
+        const rule = getAdjacencyBonus(typeA, typeB);
+        if (!rule) return;
+
+        const x1 = state.grid.originX + c1 * cs + cs / 2;
+        const y1 = state.grid.originY + r1 * cs + cs / 2;
+        const x2 = state.grid.originX + c2 * cs + cs / 2;
+        const y2 = state.grid.originY + r2 * cs + cs / 2;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Compact +bonus badge on link midpoint
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(mx - 16, my - 9, 32, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`+${rule.bonus}`, mx, my);
+      });
+    });
+    ctx.restore();
+  }
+
+  function drawFloatingPopups() {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 12px system-ui, sans-serif";
+
+    state.floatingPopups.forEach((p) => {
+      const progress = 1 - p.life / p.maxLife;
+      ctx.globalAlpha = Math.max(0, 1 - progress);
+      ctx.fillStyle = "#090f1a";
+      ctx.fillText(p.text, p.x + 1, p.y + 1);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+    });
+    ctx.restore();
   }
 
   function drawInvalidCell(col, row, alpha) {
@@ -596,6 +769,14 @@
       state.warning.timer -= dt;
       if (state.warning.timer <= 0) {
         clearPlacementWarning();
+      }
+    }
+    for (let i = state.floatingPopups.length - 1; i >= 0; i--) {
+      const p = state.floatingPopups[i];
+      p.life -= dt;
+      p.y -= 28 * dt;
+      if (p.life <= 0) {
+        state.floatingPopups.splice(i, 1);
       }
     }
   }

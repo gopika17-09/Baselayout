@@ -334,6 +334,17 @@ body {
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-score strong {
+  color: #fbbf24;
+  font-size: 13px;
+}
+
 .hud-actions {
   display: flex;
   gap: 8px;
