@@ -7,6 +7,11 @@
   const menuOverlay = document.getElementById("menu-overlay");
   const gameHud = document.getElementById("game-hud");
   const buildBar = document.getElementById("build-bar");
+  const upgradePanel = document.getElementById("upgrade-panel");
+  const upgradeTitle = document.getElementById("upgrade-title");
+  const upgradeInfo = document.getElementById("upgrade-info");
+  const upgradeBtn = document.getElementById("upgrade-btn");
+  const upgradeClose = document.getElementById("upgrade-close");
   const selectedInfo = document.getElementById("selected-building-info");
   const placementWarning = document.getElementById("placement-warning");
   const tutorialPanel = document.getElementById("tutorial-panel");
@@ -56,6 +61,9 @@
   const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
   const levelCards = Array.from(document.querySelectorAll(".level-card"));
   const buildButtons = Array.from(document.querySelectorAll(".build-btn"));
+
+  const UPGRADE_COSTS = { 1: 30, 2: 60 }; // Cost to upgrade from level -> level+1
+  const MAX_BUILDING_LEVEL = 3;
 
   const LEVEL_TARGETS = {
     1: 100,
@@ -202,6 +210,8 @@
     hoverCell: null,
     warning: null, // { col, row, timer }
     score: 0,
+    spentScore: 0,
+    selectedPlacedKey: null,
     timeLeft: null, // seconds or null if untimed
     tutorialDismissed: false,
     victoryShown: false,
@@ -320,13 +330,74 @@
     );
   }
 
+  function getCellType(entry) {
+    return typeof entry === "string" ? entry : entry.type;
+  }
+
+  function getCellLevel(entry) {
+    return typeof entry === "string" ? 1 : entry.level || 1;
+  }
+
+  function getLevelMultiplier(level) {
+    return 1 + (level - 1) * 0.5;
+  }
+
+  function updateUpgradePanel() {
+    if (!upgradePanel) return;
+    const key = state.selectedPlacedKey;
+    if (state.mode !== "playing" || !key || !state.grid.cells.has(key)) {
+      upgradePanel.classList.add("is-hidden");
+      return;
+    }
+
+    const entry = state.grid.cells.get(key);
+    const type = getCellType(entry);
+    const lvl = getCellLevel(entry);
+    const b = BUILDINGS[type];
+    upgradePanel.classList.remove("is-hidden");
+    upgradeTitle.textContent = `${b.name} · Lv.${lvl}`;
+
+    if (lvl >= MAX_BUILDING_LEVEL) {
+      upgradeInfo.textContent = `Max Level reached · Bonus: ${getLevelMultiplier(lvl).toFixed(1)}×`;
+      upgradeBtn.textContent = "Max Level";
+      upgradeBtn.disabled = true;
+    } else {
+      const cost = UPGRADE_COSTS[lvl];
+      const curMult = getLevelMultiplier(lvl).toFixed(1);
+      const nextMult = getLevelMultiplier(lvl + 1).toFixed(1);
+      upgradeInfo.textContent = `Bonus: ${curMult}× → ${nextMult}× · Cost: ${cost} pts`;
+      upgradeBtn.textContent = `Upgrade (${cost} pts)`;
+      upgradeBtn.disabled = state.score < cost;
+    }
+  }
+
+  function upgradeSelectedBuilding() {
+    const key = state.selectedPlacedKey;
+    if (!key || !state.grid.cells.has(key)) return;
+    const entry = state.grid.cells.get(key);
+    const type = getCellType(entry);
+    const lvl = getCellLevel(entry);
+    if (lvl >= MAX_BUILDING_LEVEL) return;
+    const cost = UPGRADE_COSTS[lvl];
+    if (state.score < cost) return;
+
+    state.spentScore += cost;
+    state.grid.cells.set(key, { type, level: lvl + 1 });
+    const [col, row] = key.split(",").map(Number);
+    spawnPopup(col, row, `Lv.${lvl + 1}!`, "#fde68a");
+    recalculateScore(true);
+    updateUpgradePanel();
+  }
+
   function recalculateScore(animate = false) {
     const basePerBuilding = 10;
     const baseScore = state.grid.cells.size * basePerBuilding;
     let bonusScore = 0;
     const countedPairs = new Set();
 
-    state.grid.cells.forEach((typeA, keyA) => {
+    state.grid.cells.forEach((entryA, keyA) => {
+      const typeA = getCellType(entryA);
+      const lvlA = getCellLevel(entryA);
       const [col, row] = keyA.split(",").map(Number);
       NEIGHBORS.forEach(([dc, dr]) => {
         const keyB = `${col + dc},${row + dr}`;
@@ -335,13 +406,18 @@
         if (countedPairs.has(pairKey)) return;
         countedPairs.add(pairKey);
 
-        const typeB = state.grid.cells.get(keyB);
+        const entryB = state.grid.cells.get(keyB);
+        const typeB = getCellType(entryB);
+        const lvlB = getCellLevel(entryB);
         const rule = getAdjacencyBonus(typeA, typeB);
-        if (rule) bonusScore += rule.bonus;
+        if (rule) {
+          const mult = Math.max(getLevelMultiplier(lvlA), getLevelMultiplier(lvlB));
+          bonusScore += Math.round(rule.bonus * mult);
+        }
       });
     });
 
-    const total = baseScore + bonusScore;
+    const total = Math.max(0, baseScore + bonusScore - state.spentScore);
     state.score = total;
     hudScore.textContent = String(total);
     hudScoreBreakdown.textContent = `(${baseScore} base · +${bonusScore} bonus)`;
@@ -431,6 +507,8 @@
   function restartLevel() {
     state.grid.cells.clear();
     state.floatingPopups = [];
+    state.spentScore = 0;
+    state.selectedPlacedKey = null;
     state.victoryShown = false;
     state.gameOver = false;
     state.mode = "playing";
@@ -600,6 +678,11 @@
       state.tutorialDismissed = true;
       updateTutorial();
     });
+    upgradeBtn.addEventListener("click", upgradeSelectedBuilding);
+    upgradeClose.addEventListener("click", () => {
+      state.selectedPlacedKey = null;
+      updateUpgradePanel();
+    });
     keepBuildingBtn.addEventListener("click", () => {
       state.mode = "playing";
       victoryOverlay.classList.add("is-hidden");
@@ -633,6 +716,14 @@
         return;
       }
       if (state.mode !== "playing") return;
+      if (e.key.toLowerCase() === "u" && state.hoverCell) {
+        const key = `${state.hoverCell.col},${state.hoverCell.row}`;
+        if (state.grid.cells.has(key)) {
+          state.selectedPlacedKey = key;
+          updateUpgradePanel();
+        }
+        return;
+      }
       const match = Object.values(BUILDINGS).find((b) => b.key === e.key);
       if (match) {
         selectBuilding(match.id);
@@ -657,8 +748,14 @@
       if (!cell) return;
       const key = `${cell.col},${cell.row}`;
 
+      if (e.button === 0 && e.shiftKey && state.grid.cells.has(key)) {
+        state.selectedPlacedKey = key;
+        updateUpgradePanel();
+        return;
+      }
       if (e.button === 2) {
         if (state.grid.cells.delete(key)) {
+          if (state.selectedPlacedKey === key) state.selectedPlacedKey = null;
           recalculateScore(true);
         }
         if (state.warning && state.warning.col === cell.col && state.warning.row === cell.row) {
@@ -672,14 +769,15 @@
         ) {
           triggerPlacementWarning(cell.col, cell.row);
         } else {
-          state.grid.cells.set(key, state.selectedBuilding);
+          state.grid.cells.set(key, { type: state.selectedBuilding, level: 1 });
           clearPlacementWarning();
 
           let bonusGained = 0;
           NEIGHBORS.forEach(([dc, dr]) => {
             const nKey = `${cell.col + dc},${cell.row + dr}`;
-            const neighborType = state.grid.cells.get(nKey);
-            if (!neighborType) return;
+            const neighborEntry = state.grid.cells.get(nKey);
+            if (!neighborEntry) return;
+            const neighborType = getCellType(neighborEntry);
             const rule = getAdjacencyBonus(state.selectedBuilding, neighborType);
             if (rule) {
               bonusGained += rule.bonus;
@@ -799,7 +897,7 @@
     ctx.restore();
   }
 
-  function drawBuilding(col, row, buildingId, isGhost = false) {
+  function drawBuilding(col, row, buildingId, isGhost = false, level = 1) {
     const b = BUILDINGS[buildingId];
     if (!b) return;
     const cs = state.grid.cellSize;
@@ -815,12 +913,25 @@
 
     // Building tile body
     ctx.fillStyle = b.fill;
-    ctx.strokeStyle = b.stroke;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = level >= 2 ? "#fbbf24" : b.stroke;
+    ctx.lineWidth = level >= 3 ? 3 : 2;
     ctx.beginPath();
     ctx.roundRect(x, y, size, size, 6);
     ctx.fill();
     ctx.stroke();
+
+    // Level badge for upgraded buildings
+    if (!isGhost && level >= 2) {
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(x + size - 18, y + 2, 16, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`L${level}`, x + size - 10, y + 8);
+    }
 
     // Unique inner emblem color
     ctx.fillStyle = b.color;
@@ -928,9 +1039,9 @@
     drawMovingBlockers();
 
     // Placed buildings
-    cells.forEach((buildingId, key) => {
+    cells.forEach((entry, key) => {
       const [col, row] = key.split(",").map(Number);
-      drawBuilding(col, row, buildingId, false);
+      drawBuilding(col, row, getCellType(entry), false, getCellLevel(entry));
     });
 
     // Active adjacency bonus connectors
@@ -970,14 +1081,18 @@
     const countedPairs = new Set();
 
     ctx.save();
-    state.grid.cells.forEach((typeA, keyA) => {
+    state.grid.cells.forEach((entryA, keyA) => {
+      const typeA = getCellType(entryA);
+      const lvlA = getCellLevel(entryA);
       const [c1, r1] = keyA.split(",").map(Number);
       NEIGHBORS.forEach(([dc, dr]) => {
         const c2 = c1 + dc;
         const r2 = r1 + dr;
         const keyB = `${c2},${r2}`;
-        const typeB = state.grid.cells.get(keyB);
-        if (!typeB) return;
+        const entryB = state.grid.cells.get(keyB);
+        if (!entryB) return;
+        const typeB = getCellType(entryB);
+        const lvlB = getCellLevel(entryB);
 
         const pairKey = keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
         if (countedPairs.has(pairKey)) return;
@@ -985,6 +1100,8 @@
 
         const rule = getAdjacencyBonus(typeA, typeB);
         if (!rule) return;
+        const mult = Math.max(getLevelMultiplier(lvlA), getLevelMultiplier(lvlB));
+        const bonusVal = Math.round(rule.bonus * mult);
 
         const x1 = state.grid.originX + c1 * cs + cs / 2;
         const y1 = state.grid.originY + r1 * cs + cs / 2;
@@ -1013,7 +1130,7 @@
         ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`+${rule.bonus}`, mx, my);
+        ctx.fillText(`+${bonusVal}`, mx, my);
       });
     });
     ctx.restore();

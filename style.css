@@ -634,6 +634,61 @@ body {
   display: none;
 }
 
+/* Upgrade Panel */
+.upgrade-panel {
+  position: absolute;
+  bottom: 162px;
+  right: 14px;
+  width: min(260px, calc(100vw - 28px));
+  padding: 12px 14px;
+  background: rgba(15, 23, 38, 0.94);
+  border: 1px solid #fbbf24;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(251, 191, 36, 0.16);
+  z-index: 8;
+}
+
+.upgrade-panel.is-hidden {
+  display: none;
+}
+
+.upgrade-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.upgrade-header strong {
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.upgrade-info {
+  font-size: 11px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.btn-upgrade {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #08121f;
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-upgrade:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Selected Building Info Card */
 .selected-info {
   position: absolute;
