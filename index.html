@@ -136,6 +136,7 @@
         </div>
       </div>
       <div class="hud-actions">
+        <button type="button" id="rotate-btn" class="btn-secondary" title="Rotate building (R)">Rotate (0°)</button>
         <button type="button" id="pause-btn" class="btn-secondary">Pause</button>
         <button type="button" id="restart-btn" class="btn-secondary">Restart</button>
         <button type="button" id="clear-btn" class="btn-secondary">Clear Grid</button>
@@ -189,7 +190,10 @@
         <button type="button" id="upgrade-close" class="tutorial-close" aria-label="Close upgrade panel">×</button>
       </div>
       <div id="upgrade-info" class="upgrade-info">Adjacency Bonus: 1.0× → 1.5× · Cost: 30 pts</div>
-      <button type="button" id="upgrade-btn" class="btn-upgrade">Upgrade (30 pts)</button>
+      <div class="victory-actions">
+        <button type="button" id="upgrade-btn" class="btn-upgrade">Upgrade (30 pts)</button>
+        <button type="button" id="remove-btn" class="btn-secondary" style="width:100%;">Remove Building</button>
+      </div>
     </aside>
 
     <!-- Selected Building Info Card -->

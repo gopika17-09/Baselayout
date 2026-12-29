@@ -27,7 +27,9 @@
   const infoDesc = document.getElementById("info-desc");
   const infoStats = document.getElementById("info-stats");
   const startBtn = document.getElementById("start-btn");
+  const rotateBtn = document.getElementById("rotate-btn");
   const pauseBtn = document.getElementById("pause-btn");
+  const removeBtn = document.getElementById("remove-btn");
   const restartBtn = document.getElementById("restart-btn");
   const menuBtn = document.getElementById("menu-btn");
   const clearBtn = document.getElementById("clear-btn");
@@ -197,6 +199,7 @@
       diff: "Easy",
     },
     selectedBuilding: "powerplant",
+    placementRotation: 0, // 0, 90, 180, 270 degrees
     grid: {
       cols: 12,
       rows: 8,
@@ -336,6 +339,24 @@
 
   function getCellLevel(entry) {
     return typeof entry === "string" ? 1 : entry.level || 1;
+  }
+
+  function getCellRotation(entry) {
+    return typeof entry === "string" ? 0 : entry.rotation || 0;
+  }
+
+  function rotatePlacement() {
+    state.placementRotation = (state.placementRotation + 90) % 360;
+    if (rotateBtn) rotateBtn.textContent = `Rotate (${state.placementRotation}°)`;
+  }
+
+  function removeSelectedBuilding() {
+    const key = state.selectedPlacedKey;
+    if (!key || !state.grid.cells.has(key)) return;
+    state.grid.cells.delete(key);
+    state.selectedPlacedKey = null;
+    updateUpgradePanel();
+    recalculateScore(true);
   }
 
   function getLevelMultiplier(level) {
@@ -667,7 +688,9 @@
     });
 
     startBtn.addEventListener("click", startGame);
+    rotateBtn.addEventListener("click", rotatePlacement);
     pauseBtn.addEventListener("click", togglePause);
+    removeBtn.addEventListener("click", removeSelectedBuilding);
     restartBtn.addEventListener("click", restartLevel);
     menuBtn.addEventListener("click", openMenu);
     clearBtn.addEventListener("click", clearGrid);
@@ -716,6 +739,10 @@
         return;
       }
       if (state.mode !== "playing") return;
+      if (e.key.toLowerCase() === "r") {
+        rotatePlacement();
+        return;
+      }
       if (e.key.toLowerCase() === "u" && state.hoverCell) {
         const key = `${state.hoverCell.col},${state.hoverCell.row}`;
         if (state.grid.cells.has(key)) {
@@ -769,7 +796,11 @@
         ) {
           triggerPlacementWarning(cell.col, cell.row);
         } else {
-          state.grid.cells.set(key, { type: state.selectedBuilding, level: 1 });
+          state.grid.cells.set(key, {
+            type: state.selectedBuilding,
+            level: 1,
+            rotation: state.placementRotation,
+          });
           clearPlacementWarning();
 
           let bonusGained = 0;
@@ -897,7 +928,7 @@
     ctx.restore();
   }
 
-  function drawBuilding(col, row, buildingId, isGhost = false, level = 1) {
+  function drawBuilding(col, row, buildingId, isGhost = false, level = 1, rotation = 0) {
     const b = BUILDINGS[buildingId];
     if (!b) return;
     const cs = state.grid.cellSize;
@@ -933,7 +964,11 @@
       ctx.fillText(`L${level}`, x + size - 10, y + 8);
     }
 
-    // Unique inner emblem color
+    // Unique inner emblem color (rotated)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.translate(-cx, -cy);
     ctx.fillStyle = b.color;
     ctx.strokeStyle = b.color;
     ctx.lineWidth = 2;
@@ -993,6 +1028,7 @@
       ctx.lineTo(cx + r * 0.72, cy + r * 0.72);
       ctx.stroke();
     }
+    ctx.restore();
 
     ctx.restore();
   }
@@ -1041,7 +1077,14 @@
     // Placed buildings
     cells.forEach((entry, key) => {
       const [col, row] = key.split(",").map(Number);
-      drawBuilding(col, row, getCellType(entry), false, getCellLevel(entry));
+      drawBuilding(
+        col,
+        row,
+        getCellType(entry),
+        false,
+        getCellLevel(entry),
+        getCellRotation(entry)
+      );
     });
 
     // Active adjacency bonus connectors
@@ -1061,7 +1104,9 @@
           state.hoverCell.col,
           state.hoverCell.row,
           state.selectedBuilding,
-          true
+          true,
+          1,
+          state.placementRotation
         );
       }
     }
